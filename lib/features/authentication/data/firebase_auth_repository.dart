@@ -169,16 +169,21 @@ class FirebaseAuthRepository implements AuthRepository {
       return await _mapFirebaseUser(fbUser, fallbackName: displayName);
     } on PlatformException catch (e) {
       debugPrint('Google Sign-In PlatformException: ${e.code} / ${e.message}');
-      // Code 10 / DEVELOPER_ERROR / sign_in_failed / ERROR signifies missing SHA-1 or unconfigured OAuth in Firebase Console
-      if (e.code == '10' ||
-          e.code == 'sign_in_failed' ||
-          e.code == 'network_error' ||
-          e.message == 'ERROR' ||
-          (e.message?.contains('10') ?? false) ||
-          (e.message?.contains('DEVELOPER_ERROR') ?? false)) {
-        throw const GoogleSignInConfigFailure();
+      final codeLower = e.code.toLowerCase();
+      final msgLower = (e.message ?? '').toLowerCase();
+      if (codeLower == 'network_error' ||
+          msgLower.contains('network_error') ||
+          msgLower.contains(': 7:')) {
+        throw const NetworkFailure();
       }
-      throw ServerFailure('Google sign-in error: ${e.message ?? e.code}');
+      if (codeLower == 'sign_in_canceled' ||
+          codeLower == 'canceled' ||
+          msgLower.contains('12501')) {
+        throw const GoogleSignInCancelledFailure();
+      }
+      throw GoogleSignInConfigFailure(
+        'Google sign-in error (${e.code}): ${e.message ?? 'Unknown'}. Please try again.',
+      );
     } on fb_auth.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     } on AuthFailure {
@@ -210,6 +215,24 @@ class FirebaseAuthRepository implements AuthRepository {
       }, firestore.SetOptions(merge: true));
     } catch (e) {
       debugPrint('Failed to update language in Firestore: $e');
+    }
+  }
+
+  @override
+  Future<void> updateDisplayName(String name) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+
+    try {
+      await currentUser.updateDisplayName(trimmed);
+      await _firestore.collection('users').doc(currentUser.uid).set({
+        'name': trimmed,
+        'updatedAt': firestore.FieldValue.serverTimestamp(),
+      }, firestore.SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Failed to update display name: $e');
     }
   }
 
