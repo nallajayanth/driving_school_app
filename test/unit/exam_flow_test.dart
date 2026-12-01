@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:driving_school_mobile_app/core/network/api_client.dart';
 import 'package:driving_school_mobile_app/core/theme/app_theme.dart';
+import 'package:driving_school_mobile_app/features/exam_history/data/backend_exam_repository.dart';
 import 'package:driving_school_mobile_app/features/exam_history/domain/exam_attempt.dart';
 import 'package:driving_school_mobile_app/features/exam_history/presentation/exam_history_screen.dart';
 import 'package:driving_school_mobile_app/features/exam_history/presentation/exam_providers.dart';
+import 'package:driving_school_mobile_app/features/learning/data/learning_repository.dart';
+import 'package:driving_school_mobile_app/features/learning/domain/driving_class.dart';
+import 'package:driving_school_mobile_app/features/learning/domain/question.dart';
 import 'package:driving_school_mobile_app/features/preliminary_check/presentation/exam_result_screen.dart';
 import 'package:driving_school_mobile_app/features/preliminary_check/presentation/exam_session_screen.dart';
 import 'package:driving_school_mobile_app/features/preliminary_check/presentation/preliminary_check_screen.dart';
@@ -183,7 +188,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Mock Examination'), findsOneWidget);
+        expect(find.text('Preliminary Examination'), findsOneWidget);
+        expect(find.text('30:00'), findsOneWidget);
         expect(find.text('Question 1 of 5'), findsOneWidget);
         expect(find.text('Previous'), findsOneWidget);
         expect(find.text('Next'), findsOneWidget);
@@ -202,6 +208,9 @@ void main() {
         expect(find.text('Finish Examination'), findsOneWidget);
         expect(find.text('Review Questions'), findsOneWidget);
         expect(find.text('Finish & Submit'), findsOneWidget);
+
+        // Cancel active countdown timer before widget tree invariant verification
+        container.read(examSessionProvider.notifier).resetSession();
       },
     );
 
@@ -229,14 +238,11 @@ void main() {
 
         expect(find.text('Preliminary Check Completed!'), findsOneWidget);
         expect(find.text('80%'), findsOneWidget);
-        expect(find.text('Bestanden (Demo)'), findsOneWidget);
+        expect(find.text('Passed'), findsOneWidget);
         expect(find.text('Return to Dashboard'), findsOneWidget);
         expect(find.text('View Exam History'), findsOneWidget);
         expect(find.text('Start Another Preliminary Check'), findsOneWidget);
-        expect(
-          find.textContaining('DEMONSTRATION ASSESSMENT ONLY'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('ASSESSMENT NOTICE'), findsOneWidget);
       },
     );
 
@@ -258,7 +264,7 @@ void main() {
         expect(find.text('Performance Trend'), findsOneWidget);
         expect(find.text('Examination History'), findsOneWidget);
         expect(find.text('0% (0/40)'), findsOneWidget);
-        expect(find.text('Nicht bestanden'), findsOneWidget);
+        expect(find.text('Failed'), findsOneWidget);
       },
     );
 
@@ -284,5 +290,127 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    test(
+      'BackendExamRepository samples up to 40 randomized questions per selected class instead of entire catalog',
+      () async {
+        final fakeRepo = _CatalogLearningRepo(120);
+        final backendExamRepo = BackendExamRepository(
+          apiClient: ApiClient(
+            tokenProvider: ({bool forceRefresh = false}) async => null,
+          ),
+          learningRepository: fakeRepo,
+        );
+
+        final gwQuestions = await backendExamRepo.getExamQuestions(
+          selectedClassCodes: const ['GW'],
+        );
+        expect(gwQuestions.length, 40);
+        expect(gwQuestions.map((q) => q.id).toSet().length, 40);
+
+        final combinedQuestions = await backendExamRepo.getExamQuestions(
+          selectedClassCodes: const ['GW', 'B'],
+        );
+        expect(combinedQuestions.length, 80);
+      },
+    );
+
+    testWidgets(
+      '30-minute timer expiry auto-submits exam and navigates to results with mistakes breakdown',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(450, 950));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await container
+            .read(examSessionProvider.notifier)
+            .startSession(['GW'], examDuration: const Duration(seconds: 2));
+
+        // Intentionally pick the wrong answer on Question 1 and leave remaining unanswered
+        final questions = container.read(examSessionProvider).questions;
+        final wrongOpt = questions.first.options.firstWhere(
+          (o) => o.isCorrect != true,
+        );
+        container
+            .read(examSessionProvider.notifier)
+            .selectAnswer(questions.first.id, wrongOpt.id);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const ExamSessionScreen(),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Preliminary Examination'), findsOneWidget);
+        expect(find.text('00:02'), findsOneWidget);
+
+        // Advance timer past 2 seconds -> auto-submits and opens ExamResultScreen
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Preliminary Check Completed!'), findsOneWidget);
+        expect(
+          find.text('Automatically submitted when the 30-minute timer ended'),
+          findsOneWidget,
+        );
+        expect(find.text('Review Mistakes (5)'), findsOneWidget);
+        expect(find.text('Incorrect'), findsAtLeastNWidgets(1));
+        expect(find.text('Unanswered'), findsAtLeastNWidgets(1));
+
+        // Reveal correct answer for the first mistake
+        await tester.ensureVisible(find.text('Show Correct Answer').first);
+        await tester.tap(find.text('Show Correct Answer').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Correct answer:'), findsOneWidget);
+      },
+    );
   });
+}
+
+class _CatalogLearningRepo extends Fake implements LearningRepository {
+  _CatalogLearningRepo(this.countPerClass);
+  final int countPerClass;
+
+  @override
+  Future<List<DrivingClass>> getDrivingClasses() async => const [
+    DrivingClass(
+      id: 'GW',
+      code: 'GW',
+      name: 'GW',
+      preliminaryExamQuestionsCount: 40,
+    ),
+    DrivingClass(
+      id: 'B',
+      code: 'B',
+      name: 'B',
+      preliminaryExamQuestionsCount: 40,
+    ),
+  ];
+
+  @override
+  Future<List<Question>> getQuestions({String? drivingClassId}) async {
+    final prefix = (drivingClassId ?? 'GW').toUpperCase();
+    return List.generate(
+      countPerClass,
+      (i) => Question(
+        id: 'AT_${prefix}_${i + 1}',
+        questionNumber: i + 1,
+        drivingClassId: prefix,
+        topicId: 1,
+        text: 'Frage $prefix ${i + 1}',
+        selectionMode: QuestionSelectionMode.single,
+        options: const [
+          QuestionAnswerOption(id: 'A', text: 'Antwort A'),
+          QuestionAnswerOption(id: 'B', text: 'Antwort B'),
+        ],
+      ),
+    );
+  }
 }
