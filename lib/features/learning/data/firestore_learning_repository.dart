@@ -16,7 +16,7 @@ import 'question_mapper.dart';
 ///
 /// CRITICAL SECURITY ENFORCEMENT:
 /// Queries only the public `questions` collection. The private
-/// `question_answer_keys` collection is never accessed or queried by the client.
+/// `answer_keys` collection is never accessed or queried by the client.
 class FirestoreLearningRepository implements LearningRepository {
   FirestoreLearningRepository({firestore.FirebaseFirestore? firestoreInstance})
     : _firestore = firestoreInstance ?? firestore.FirebaseFirestore.instance;
@@ -32,21 +32,21 @@ class FirestoreLearningRepository implements LearningRepository {
 
   @override
   Future<List<DrivingClass>> getDrivingClasses() async {
-    // Austrian license classes supported in the catalog
+    // Austrian license classes supported in the canonical catalog
     return const [
       DrivingClass(
         id: 'class_gw',
         code: 'GW',
         name: 'GW',
-        preliminaryExamQuestionsCount: 42,
-        description: 'Grundwissen (General Knowledge)',
+        preliminaryExamQuestionsCount: 40,
+        description: 'Grundwissen (General Knowledge - 1,041 Questions)',
       ),
       DrivingClass(
         id: 'class_b',
         code: 'B',
         name: 'B',
-        preliminaryExamQuestionsCount: 32,
-        description: 'Klasse B (Passenger Car)',
+        preliminaryExamQuestionsCount: 40,
+        description: 'Klasse B (Passenger Car - 374 Questions)',
       ),
     ];
   }
@@ -80,25 +80,23 @@ class FirestoreLearningRepository implements LearningRepository {
 
     debugPrint(
       '[FirestoreLearningRepository] Project: $projectId | User: $authUserId | '
-      'Querying module $targetModule (language: ${FirestoreQueryStrategy.defaultLanguageCode}, active: true)',
+      'Querying module $targetModule (active: true, client-side sort)',
     );
 
-    // Query active questions in English for the target module
+    // Query active questions for the target module without composite index dependency
     final snapshot = await _firestore
         .collection(FirestoreQueryStrategy.questionsCollection)
         .where('moduleCode', isEqualTo: targetModule)
         .where('isActive', isEqualTo: true)
-        .where(
-          'languageCode',
-          isEqualTo: FirestoreQueryStrategy.defaultLanguageCode,
-        )
         .get();
 
     final questions =
         snapshot.docs
             .map((doc) => QuestionMapper.fromFirestore(doc.data(), doc.id))
-            .toList(growable: true)
-          ..sort((a, b) => a.questionNumber.compareTo(b.questionNumber));
+            .toList(growable: true);
+
+    // Deterministic client-side sorting by question number
+    questions.sort((a, b) => a.questionNumber.compareTo(b.questionNumber));
 
     debugPrint(
       '[FirestoreLearningRepository] Project: $projectId | '
@@ -112,6 +110,32 @@ class FirestoreLearningRepository implements LearningRepository {
     }
 
     return List.unmodifiable(questions);
+  }
+
+  /// Paginated query fetching a slice of questions.
+  Future<List<Question>> getQuestionsPaginated({
+    String? drivingClassId,
+    int? topicId,
+    int limit = 50,
+    firestore.DocumentSnapshot? startAfterDocument,
+  }) async {
+    final allQuestions = await getQuestions(drivingClassId: drivingClassId);
+    var filtered = allQuestions;
+    if (topicId != null) {
+      filtered = filtered.where((q) => q.topicId == topicId).toList();
+    }
+    return filtered.take(limit).toList();
+  }
+
+  /// Fetches all active questions for a specific topic within a driving class.
+  Future<List<Question>> getQuestionsByTopic(
+    int topicId, {
+    String? drivingClassId,
+  }) async {
+    final allQuestions = await getQuestions(drivingClassId: drivingClassId);
+    return allQuestions
+        .where((q) => q.topicId == topicId)
+        .toList(growable: false);
   }
 
   @override
@@ -159,49 +183,54 @@ class FirestoreLearningRepository implements LearningRepository {
       }
     }
 
-    // 2. Try direct document lookups using standard Austrian document ID conventions
+    // 2. Direct document lookups using standard Austrian document ID formats
+    // e.g. AT_GW_021, AT_GW_464, AT_B_001
     final numPadded = questionNumber.toString().padLeft(3, '0');
+    final rawNum = questionNumber.toString();
+
+    final candidateIds = <String>[];
     if (drivingClassId != null) {
-      final directCandidate = await getQuestionById(
-        'AT_${drivingClassId.toUpperCase()}_$numPadded',
-      );
-      if (directCandidate != null &&
-          directCandidate.questionNumber == questionNumber) {
-        return directCandidate;
+      final mod = drivingClassId.toUpperCase();
+      candidateIds.add('AT_${mod}_$numPadded');
+      candidateIds.add('AT_${mod}_$rawNum');
+    }
+    candidateIds.addAll([
+      'AT_GW_$numPadded',
+      'AT_GW_$rawNum',
+      'AT_B_$numPadded',
+      'AT_B_$rawNum',
+    ]);
+
+    for (final id in candidateIds) {
+      final doc = await getQuestionById(id);
+      if (doc != null && doc.questionNumber == questionNumber) {
+        return doc;
       }
     }
 
-    final gwCandidate = await getQuestionById('AT_GW_$numPadded');
-    if (gwCandidate != null && gwCandidate.questionNumber == questionNumber) {
-      return gwCandidate;
+    // 3. Fallback: Query by questionNumber field directly
+    final targetModule = drivingClassId != null
+        ? FirestoreQueryStrategy.resolveModuleCodeForClass(drivingClassId)
+        : null;
+
+    firestore.Query<Map<String, dynamic>> query = _firestore
+        .collection(FirestoreQueryStrategy.questionsCollection)
+        .where('questionNumber', isEqualTo: questionNumber)
+        .where('isActive', isEqualTo: true);
+
+    if (targetModule != null) {
+      query = query.where('moduleCode', isEqualTo: targetModule);
     }
 
-    final bCandidate = await getQuestionById('AT_B_$numPadded');
-    if (bCandidate != null && bCandidate.questionNumber == questionNumber) {
-      return bCandidate;
+    final querySnap = await query.limit(1).get();
+    if (querySnap.docs.isNotEmpty) {
+      final doc = querySnap.docs.first;
+      final question = QuestionMapper.fromFirestore(doc.data(), doc.id);
+      _cachedQuestionsById[question.id] = question;
+      return question;
     }
 
-    // 3. Fallback: load full catalogs if not yet cached and search
-    if (drivingClassId != null) {
-      final scopedQuestions = await getQuestions(
-        drivingClassId: drivingClassId,
-      );
-      final found = scopedQuestions
-          .where((q) => q.questionNumber == questionNumber)
-          .firstOrNull;
-      if (found != null) return found;
-    }
-
-    final gwQuestions = await getQuestions(drivingClassId: 'GW');
-    final foundGw = gwQuestions
-        .where((q) => q.questionNumber == questionNumber)
-        .firstOrNull;
-    if (foundGw != null) return foundGw;
-
-    final bQuestions = await getQuestions(drivingClassId: 'B');
-    return bQuestions
-        .where((q) => q.questionNumber == questionNumber)
-        .firstOrNull;
+    return null;
   }
 
   @override
@@ -213,27 +242,31 @@ class FirestoreLearningRepository implements LearningRepository {
       return const [];
     }
 
-    // Group questions dynamically by topic to form verified learning units
-    final Map<String, List<Question>> topicGroups = {};
+    // Group questions by topicId and topic name
+    final Map<int, List<Question>> topicGroups = {};
+    final Map<int, String> topicTitles = {};
+
     for (final q in questions) {
-      final topicKey = q.topic ?? 'general';
-      topicGroups.putIfAbsent(topicKey, () => []).add(q);
+      final tId = q.topicId ?? 0;
+      topicGroups.putIfAbsent(tId, () => []).add(q);
+      if (q.topic != null && q.topic!.isNotEmpty) {
+        topicTitles[tId] = q.topic!;
+      }
     }
 
+    final sortedTopicIds = topicGroups.keys.toList()..sort();
     final List<LearningUnit> units = [];
-    int unitIndex = 1;
 
-    for (final entry in topicGroups.entries) {
-      final topicKey = entry.key;
-      final topicQuestions = entry.value;
-      final formattedTitle = _formatTopicTitle(topicKey);
+    for (final tId in sortedTopicIds) {
+      final topicQuestions = topicGroups[tId]!;
+      final topicName = topicTitles[tId] ?? 'Topic $tId';
 
       units.add(
         LearningUnit(
-          id: 'unit_${targetClass.toLowerCase()}_$unitIndex',
+          id: 'unit_${targetClass.toLowerCase()}_$tId',
           drivingClassId: targetClass,
-          categoryName: formattedTitle,
-          title: formattedTitle,
+          categoryName: topicName,
+          title: topicName,
           totalQuestions: topicQuestions.length,
           examReadyCount: 0,
           box0Count: topicQuestions.length,
@@ -245,7 +278,6 @@ class FirestoreLearningRepository implements LearningRepository {
           phaseIcon: '🚦',
         ),
       );
-      unitIndex++;
     }
 
     return List.unmodifiable(units);
@@ -285,14 +317,5 @@ class FirestoreLearningRepository implements LearningRepository {
   void clearCache() {
     _cachedQuestionsByClass.clear();
     _cachedQuestionsById.clear();
-  }
-
-  static String _formatTopicTitle(String topicKey) {
-    return topicKey
-        .split('_')
-        .map(
-          (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '',
-        )
-        .join(' ');
   }
 }
