@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/language_selector_pill.dart';
 import '../../../core/widgets/powerdrive_logo.dart';
 import '../../../l10n/l10n_extension.dart';
 import 'auth_error_localizer.dart';
@@ -104,22 +105,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _handleDemoMode() async {
-    setState(() {
-      _isLoading = true;
-      _errorObject = null;
-    });
-    try {
-      await ref.read(currentUserProvider.notifier).enableDemoMode();
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -141,6 +126,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: LanguageSelectorPill(),
+                  ),
+                  const SizedBox(height: AppConstants.spacingSm),
+
                   // Brand Logo Header
                   const Center(child: PowerdriveLogo(compact: false)),
                   const SizedBox(height: AppConstants.spacingLg),
@@ -466,20 +457,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: AppConstants.spacingMd),
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: _isLoading ? null : _handleDemoMode,
-                      icon: const Icon(Icons.explore_outlined, size: 16),
-                      label: Text(l10n.authExploreDemoMode),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        textStyle: AppTextStyles.bodySmall.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
                   ),
                 ],
               ),
