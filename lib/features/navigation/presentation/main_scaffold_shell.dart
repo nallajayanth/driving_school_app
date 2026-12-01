@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_header.dart';
-import '../../authentication/presentation/auth_providers.dart';
+import '../../../l10n/l10n_extension.dart';
 
 /// The root scaffold shell hosting the 4 persistent bottom navigation tabs and top header.
 class MainScaffoldShell extends ConsumerStatefulWidget {
@@ -25,51 +25,10 @@ class _MainScaffoldShellState extends ConsumerState<MainScaffoldShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+
     return Scaffold(
-      appBar: AppHeader(
-        onLogout: () {
-          showDialog(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: const Row(
-                children: [
-                  Icon(Icons.logout_rounded, color: AppColors.logout, size: 22),
-                  SizedBox(width: 8),
-                  Text('Log out'),
-                ],
-              ),
-              content: const Text(
-                'Are you sure you want to log out of your session?',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    Navigator.of(ctx).pop();
-                    await ref.read(currentUserProvider.notifier).logout();
-                    if (context.mounted) {
-                      context.go('/login');
-                    }
-                  },
-                  child: const Text(
-                    'Log out',
-                    style: TextStyle(
-                      color: AppColors.logout,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      appBar: const AppHeader(),
       body: widget.navigationShell,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -95,50 +54,54 @@ class _MainScaffoldShellState extends ConsumerState<MainScaffoldShell> {
           unselectedFontSize: 11,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
-          items: const [
+          items: [
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.dashboard_outlined, size: 22),
               ),
-              activeIcon: Padding(
+              activeIcon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.dashboard_rounded, size: 22),
               ),
-              label: 'Dashboard',
+              label: l10n.navDashboard,
+              tooltip: l10n.navDashboard,
             ),
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.menu_book_outlined, size: 22),
               ),
-              activeIcon: Padding(
+              activeIcon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.menu_book_rounded, size: 22),
               ),
-              label: 'Learning',
+              label: l10n.navLearning,
+              tooltip: l10n.navLearning,
             ),
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.assignment_outlined, size: 22),
               ),
-              activeIcon: Padding(
+              activeIcon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.assignment_turned_in_rounded, size: 22),
               ),
-              label: 'Pre-Check',
+              label: l10n.navPreCheck,
+              tooltip: l10n.navPreCheck,
             ),
             BottomNavigationBarItem(
-              icon: Padding(
+              icon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.insights_rounded, size: 22),
               ),
-              activeIcon: Padding(
+              activeIcon: const Padding(
                 padding: EdgeInsets.only(bottom: 2),
                 child: Icon(Icons.insights_rounded, size: 22),
               ),
-              label: 'Progress',
+              label: l10n.navProgress,
+              tooltip: l10n.navProgress,
             ),
           ],
         ),
