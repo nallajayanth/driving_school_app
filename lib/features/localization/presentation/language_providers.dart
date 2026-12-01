@@ -31,15 +31,21 @@ class LanguagePreferenceNotifier extends Notifier<AppLanguage> {
     _hydrateFromPreferences();
 
     ref.listen(currentUserProvider, (previous, next) {
+      final user = next.value;
+      if (user == null) return;
       if (!_userExplicitlySet) {
-        final newLang = next.value?.preferredLanguage;
-        if (newLang != null && newLang.isNotEmpty) {
+        final newLang = user.preferredLanguage;
+        if (newLang.isNotEmpty) {
           final lang = AppLanguage.fromCode(newLang);
           if (state != lang) {
             _cachedLanguage = lang;
             state = lang;
           }
         }
+      } else if (previous?.value?.id != user.id &&
+          user.preferredLanguage != state.code) {
+        // Persist pre-login language selection to the authenticated user's profile
+        ref.read(currentUserProvider.notifier).changeLanguage(state.code);
       }
     });
 
