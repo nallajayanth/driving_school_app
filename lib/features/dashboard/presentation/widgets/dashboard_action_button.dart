@@ -81,6 +81,7 @@ class DashboardActionButton extends StatelessWidget {
                           color: AppColors.textPrimary,
                           fontSize: 14,
                         ),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (subtitle != null) ...[
@@ -91,6 +92,7 @@ class DashboardActionButton extends StatelessWidget {
                             color: AppColors.textSecondary,
                             fontSize: 12,
                           ),
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
