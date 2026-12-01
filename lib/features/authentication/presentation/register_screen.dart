@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/language_selector_pill.dart';
 import '../../../core/widgets/powerdrive_logo.dart';
 import '../../../l10n/l10n_extension.dart';
 import 'auth_error_localizer.dart';
@@ -94,6 +95,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           tooltip: l10n.backTooltip,
           onPressed: () => context.pop(),
         ),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: AppConstants.spacingMd),
+            child: Center(child: LanguageSelectorPill()),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
