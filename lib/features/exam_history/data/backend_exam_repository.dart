@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/config/api_config.dart';
 import '../../../core/network/api_client.dart';
-import '../../learning/data/backend_learning_repository.dart';
+import '../../learning/data/learning_repository.dart';
 import '../../learning/domain/driving_class.dart';
 import '../../learning/domain/question.dart';
 import '../domain/exam_attempt.dart';
@@ -23,7 +23,7 @@ class BackendExamRepository implements ExamRepository {
   });
 
   final ApiClient apiClient;
-  final BackendLearningRepository learningRepository;
+  final LearningRepository learningRepository;
 
   @override
   Future<List<DrivingClass>> getEligibleExamClasses() async {
@@ -53,13 +53,22 @@ class BackendExamRepository implements ExamRepository {
   Future<List<Question>> getExamQuestions({
     required List<String> selectedClassCodes,
   }) async {
+    final List<DrivingClass> availableClasses = await getEligibleExamClasses()
+        .catchError((_) => const <DrivingClass>[]);
+    final random = Random();
     final List<Question> examQuestions = [];
 
     for (final code in selectedClassCodes) {
-      final moduleQuestions = await learningRepository.getQuestions(
-        drivingClassId: code,
+      final match = availableClasses
+          .where((c) => c.code.toUpperCase() == code.toUpperCase())
+          .firstOrNull;
+      final targetCount = match?.preliminaryExamQuestionsCount ?? 40;
+
+      final moduleQuestions = List<Question>.from(
+        await learningRepository.getQuestions(drivingClassId: code),
       );
-      examQuestions.addAll(moduleQuestions);
+      moduleQuestions.shuffle(random);
+      examQuestions.addAll(moduleQuestions.take(targetCount));
     }
 
     return examQuestions;
@@ -129,6 +138,7 @@ class BackendExamRepository implements ExamRepository {
     required String moduleCode,
     required Map<String, Set<String>> answers,
     String? submissionId,
+    String examMode = 'practice',
   }) async {
     final uniqueSubmissionId = submissionId ?? _generateSubmissionId();
 
@@ -140,7 +150,7 @@ class BackendExamRepository implements ExamRepository {
     }).toList();
 
     debugPrint(
-      '[BackendExamRepository] Submitting exam for module $moduleCode (${formattedAnswers.length} answers, id: $uniqueSubmissionId)',
+      '[BackendExamRepository] Submitting exam for module $moduleCode (${formattedAnswers.length} answers, mode: $examMode, id: $uniqueSubmissionId)',
     );
 
     final response = await apiClient.post(
@@ -148,7 +158,7 @@ class BackendExamRepository implements ExamRepository {
       body: {
         'submissionId': uniqueSubmissionId,
         'moduleCode': moduleCode.toUpperCase(),
-        'examMode': 'practice',
+        'examMode': examMode,
         'answers': formattedAnswers,
       },
     );
@@ -168,13 +178,41 @@ class BackendExamRepository implements ExamRepository {
 
     final moduleCode = (data['moduleCode'] as String?)?.toUpperCase() ?? 'GW';
     final totalQuestions = (data['totalQuestions'] as num?)?.toInt() ?? 0;
+    final correctQuestions = (data['correctQuestions'] as num?)?.toInt();
+    final maxPoints = (data['maxPoints'] as num?)?.toInt();
     final awardedPoints = (data['awardedPoints'] as num?)?.toInt() ??
-        (data['correctQuestions'] as num?)?.toInt() ??
+        correctQuestions ??
         0;
     final scorePercentage = (data['percentage'] as num?)?.toDouble() ?? 0.0;
     final isPassed = (data['passed'] as bool?) ?? false;
+    final requiresReview = (data['requiresReview'] as bool?) ?? false;
+    final unresolvedQuestions =
+        (data['unresolvedQuestions'] as num?)?.toInt() ?? 0;
+    final status = data['status'] as String?;
     final statusLabel = (data['statusLabel'] as String?) ??
-        (isPassed ? 'Bestanden' : 'Nicht bestanden');
+        (requiresReview
+            ? 'Pending Review'
+            : (isPassed ? 'Bestanden' : 'Nicht bestanden'));
+    final rawResponses = data['questionResponses'] as List<dynamic>?;
+    final questionResponses = rawResponses
+            ?.whereType<Map>()
+            .map(
+              (item) => ExamQuestionOutcome(
+                questionId: (item['questionId'] as String?) ?? '',
+                selectedOptionIds:
+                    (item['selectedOptionIds'] as List<dynamic>?)
+                        ?.map((e) => e.toString())
+                        .toList() ??
+                    const [],
+                isCorrect: (item['isCorrect'] as bool?) ?? false,
+                awardedPoints: (item['awardedPoints'] as num?)?.toInt() ?? 0,
+                maxPoints: (item['maxPoints'] as num?)?.toInt() ?? 0,
+                isUnresolved: (item['isUnresolved'] as bool?) ?? false,
+              ),
+            )
+            .where((o) => o.questionId.isNotEmpty)
+            .toList() ??
+        const <ExamQuestionOutcome>[];
 
     return ExamAttempt(
       id: attemptId,
@@ -185,6 +223,12 @@ class BackendExamRepository implements ExamRepository {
       scorePercentage: scorePercentage,
       isPassed: isPassed,
       statusLabel: statusLabel,
+      requiresReview: requiresReview,
+      unresolvedQuestions: unresolvedQuestions,
+      status: status,
+      correctQuestions: correctQuestions,
+      maxPoints: maxPoints,
+      questionResponses: questionResponses,
     );
   }
 
