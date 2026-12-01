@@ -7,34 +7,102 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../l10n/l10n_extension.dart';
 import '../../exam_history/domain/exam_attempt.dart';
+import '../../exam_history/presentation/exam_providers.dart';
+import '../../learning/domain/question.dart';
+import '../../learning/domain/question_localization_resolver.dart';
+import '../../learning/presentation/learning_providers.dart';
+import '../../localization/data/on_device_translation_service.dart';
+import '../../localization/domain/app_language.dart';
+import '../../localization/presentation/language_providers.dart';
+import '../../localization/presentation/translation_providers.dart';
 
-/// Screen displaying the results of a completed mock examination session.
-class ExamResultScreen extends ConsumerWidget {
+/// Screen displaying the results of a completed preliminary examination session,
+/// including an interactive breakdown of any mistakes or unanswered questions.
+class ExamResultScreen extends StatelessWidget {
   const ExamResultScreen({super.key, required this.attempt});
 
   final ExamAttempt attempt;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final hasProviderScope =
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+            null ||
+        context.findAncestorWidgetOfExactType<ProviderScope>() != null;
+
+    if (!hasProviderScope) {
+      return _ExamResultBody(attempt: attempt, sessionQuestions: const []);
+    }
+
+    return Consumer(
+      builder: (context, ref, _) {
+        final sessionQuestions = ref.watch(
+          examSessionProvider.select((s) => s.questions),
+        );
+        return _ExamResultBody(
+          attempt: attempt,
+          sessionQuestions: sessionQuestions,
+        );
+      },
+    );
+  }
+}
+
+class _ExamResultBody extends StatelessWidget {
+  const _ExamResultBody({
+    required this.attempt,
+    required this.sessionQuestions,
+  });
+
+  final ExamAttempt attempt;
+  final List<Question> sessionQuestions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final requiresReview =
+        attempt.status == 'requires_review' ||
+        (attempt.requiresReview && attempt.status != 'completed');
     final isPass = attempt.isPassed;
-    final statusColor = isPass ? AppColors.success : AppColors.warning;
+    final Color statusColor;
+    if (requiresReview) {
+      statusColor = AppColors.warning;
+    } else if (isPass) {
+      statusColor = AppColors.success;
+    } else {
+      statusColor = AppColors.error;
+    }
+
+    final statusText = requiresReview
+        ? l10n.examResultStatusPending
+        : (isPass
+              ? l10n.examResultStatusPassed
+              : l10n.examResultStatusFailed);
+
+    final mistakes = attempt.questionResponses
+        .where((outcome) => !outcome.isCorrect && !outcome.isUnresolved)
+        .toList();
+
+    final Map<String, Question> questionById = {
+      for (final q in sessionQuestions) q.id: q,
+    };
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        // Safely navigate back to preliminary check or dashboard rather than the exam runner
         context.go('/preliminary-check');
       },
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          title: Text('Exam Assessment Result', style: AppTextStyles.h3),
+          title: Text(l10n.examResultTitle, style: AppTextStyles.h3),
           actions: [
             IconButton(
               icon: const Icon(Icons.close_rounded),
-              tooltip: 'Close result',
+              tooltip: l10n.closeResultTooltip,
               onPressed: () => context.go('/dashboard'),
             ),
           ],
@@ -87,20 +155,60 @@ class ExamResultScreen extends ConsumerWidget {
 
                 // Main headline
                 Text(
-                  'Preliminary Check Completed!',
+                  l10n.examResultCompletedHeadline,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.h1,
                 ),
                 const SizedBox(height: AppConstants.spacingXs),
                 Text(
-                  'Here is your demonstration assessment summary.',
+                  l10n.examResultSummarySubtitle,
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: AppColors.textSecondary,
                   ),
+                  textAlign: TextAlign.center,
                 ),
+
+                if (attempt.autoSubmitted) ...[
+                  const SizedBox(height: AppConstants.spacingSm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.warning.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusPill,
+                      ),
+                      border: Border.all(
+                        color: AppColors.warning.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.timer_off_outlined,
+                          size: 15,
+                          color: AppColors.warning,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            l10n.examAutoSubmittedBadge,
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppConstants.spacingBase),
 
-                // Clear Mock / Development disclaimer banner
+                // Assessment disclaimer banner
                 Container(
                   padding: const EdgeInsets.all(AppConstants.spacingBase),
                   decoration: BoxDecoration(
@@ -119,7 +227,7 @@ class ExamResultScreen extends ConsumerWidget {
                       const SizedBox(width: AppConstants.spacingSm),
                       Expanded(
                         child: Text(
-                          'DEMONSTRATION ASSESSMENT ONLY: Official passing criteria, bonus questions, and score formulas are unverified and subject to backend API discovery.',
+                          l10n.examResultDisclaimer,
                           style: AppTextStyles.caption.copyWith(
                             color: AppColors.textSecondary,
                             fontWeight: FontWeight.w600,
@@ -136,7 +244,7 @@ class ExamResultScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       Text(
-                        'DEMONSTRATION SCORE',
+                        l10n.examResultScoreLabel,
                         style: AppTextStyles.labelSmall.copyWith(
                           color: AppColors.textSecondary,
                           letterSpacing: 1.1,
@@ -145,9 +253,11 @@ class ExamResultScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppConstants.spacingSm),
                       Text(
-                        '${attempt.scorePercentage.toStringAsFixed(0)}%',
+                        requiresReview
+                            ? l10n.examResultPendingReview
+                            : '${attempt.scorePercentage.toStringAsFixed(0)}%',
                         style: AppTextStyles.h1.copyWith(
-                          fontSize: 48,
+                          fontSize: requiresReview ? 32 : 48,
                           color: statusColor,
                           fontWeight: FontWeight.w800,
                         ),
@@ -165,10 +275,7 @@ class ExamResultScreen extends ConsumerWidget {
                           ),
                         ),
                         child: Text(
-                          attempt.statusLabel ??
-                              (isPass
-                                  ? 'Bestanden (Demo)'
-                                  : 'Nicht bestanden (Demo)'),
+                          statusText,
                           style: AppTextStyles.labelMedium.copyWith(
                             color: statusColor,
                             fontWeight: FontWeight.w700,
@@ -184,19 +291,20 @@ class ExamResultScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           _buildMetricItem(
-                            label: 'Correct',
-                            value: '${attempt.pointsScored}',
+                            label: l10n.examResultCorrect,
+                            value:
+                                '${attempt.correctQuestions ?? attempt.pointsScored}',
                             color: AppColors.success,
                           ),
                           _buildMetricDivider(),
                           _buildMetricItem(
-                            label: 'Total Questions',
+                            label: l10n.examResultTotalQuestions,
                             value: '${attempt.totalQuestions}',
                             color: AppColors.textPrimary,
                           ),
                           _buildMetricDivider(),
                           _buildMetricItem(
-                            label: 'Classes',
+                            label: l10n.examResultClasses,
                             value: attempt.selectedClasses.join(', '),
                             color: AppColors.primary,
                           ),
@@ -206,11 +314,79 @@ class ExamResultScreen extends ConsumerWidget {
                   ),
                 ),
 
+                // Mistakes / Skipped Questions Breakdown
+                if (attempt.questionResponses.isNotEmpty) ...[
+                  const SizedBox(height: AppConstants.spacingLg),
+                  if (mistakes.isEmpty)
+                    AppCard(
+                      backgroundColor: AppColors.success.withValues(
+                        alpha: 0.06,
+                      ),
+                      borderColor: AppColors.success.withValues(alpha: 0.3),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.verified_rounded,
+                            color: AppColors.success,
+                            size: 28,
+                          ),
+                          const SizedBox(width: AppConstants.spacingMd),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.examNoMistakesTitle,
+                                  style: AppTextStyles.h3.copyWith(
+                                    color: AppColors.success,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  l10n.examNoMistakesSubtitle,
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.examMistakesSectionTitle(mistakes.length),
+                        style: AppTextStyles.h3,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.examMistakesSubtitle,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppConstants.spacingSm),
+                    ...mistakes.map(
+                      (outcome) => _MistakeReviewCard(
+                        outcome: outcome,
+                        question: questionById[outcome.questionId],
+                      ),
+                    ),
+                  ],
+                ],
+
                 const SizedBox(height: AppConstants.spacingLg),
 
-                // Actions: Return to Dashboard, View History, Retake Exam
                 AppButton(
-                  label: 'Return to Dashboard',
+                  label: l10n.examResultReturnDashboard,
                   variant: AppButtonVariant.primary,
                   icon: const Icon(Icons.dashboard_rounded, size: 20),
                   onPressed: () => context.go('/dashboard'),
@@ -218,7 +394,7 @@ class ExamResultScreen extends ConsumerWidget {
                 const SizedBox(height: AppConstants.spacingSm),
 
                 AppButton(
-                  label: 'View Exam History',
+                  label: l10n.examResultViewHistory,
                   variant: AppButtonVariant.secondary,
                   icon: const Icon(Icons.history_rounded, size: 20),
                   onPressed: () => context.push('/exam-history'),
@@ -226,7 +402,7 @@ class ExamResultScreen extends ConsumerWidget {
                 const SizedBox(height: AppConstants.spacingSm),
 
                 AppButton(
-                  label: 'Start Another Preliminary Check',
+                  label: l10n.examResultStartAnother,
                   variant: AppButtonVariant.outline,
                   icon: const Icon(Icons.replay_rounded, size: 20),
                   onPressed: () => context.go('/preliminary-check'),
@@ -260,5 +436,320 @@ class ExamResultScreen extends ConsumerWidget {
 
   Widget _buildMetricDivider() {
     return Container(width: 1, height: 32, color: AppColors.border);
+  }
+}
+
+class _MistakeReviewCard extends ConsumerStatefulWidget {
+  const _MistakeReviewCard({
+    required this.outcome,
+    required this.question,
+  });
+
+  final ExamQuestionOutcome outcome;
+  final Question? question;
+
+  @override
+  ConsumerState<_MistakeReviewCard> createState() => _MistakeReviewCardState();
+}
+
+class _MistakeReviewCardState extends ConsumerState<_MistakeReviewCard> {
+  bool _loadingAnswer = false;
+  List<String>? _correctOptionIds;
+  String? _answerError;
+
+  Future<void> _loadCorrectAnswer() async {
+    if (_loadingAnswer || _correctOptionIds != null) return;
+    final question = widget.question;
+
+    // Demo mode questions already contain local correctness flags.
+    if (question != null) {
+      final localCorrect = question.options
+          .where((o) => o.isCorrect == true)
+          .map((o) => o.id)
+          .toList();
+      if (localCorrect.isNotEmpty) {
+        setState(() {
+          _correctOptionIds = localCorrect;
+          _answerError = null;
+        });
+        return;
+      }
+    }
+
+    setState(() {
+      _loadingAnswer = true;
+      _answerError = null;
+    });
+
+    try {
+      final res = await ref
+          .read(answerCheckingRepositoryProvider)
+          .checkQuestionAnswer(
+            questionId: widget.outcome.questionId,
+            selectedOptionIds: widget.outcome.selectedOptionIds,
+          );
+      if (!mounted) return;
+      setState(() {
+        _correctOptionIds = res.correctOptionIds;
+        _loadingAnswer = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingAnswer = false;
+        _answerError = context.l10n.examCorrectAnswerUnavailable;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final question = widget.question;
+    final outcome = widget.outcome;
+    final isUnanswered = outcome.selectedOptionIds.isEmpty;
+
+    final currentLanguage = ref.watch(languagePreferenceProvider);
+    final hasOfficialEnglish = question != null &&
+        QuestionLocalizationResolver.hasGenuineEnglishTranslation(question);
+    final translationAsync = (question != null &&
+            currentLanguage == AppLanguage.english &&
+            !hasOfficialEnglish)
+        ? ref.watch(questionDynamicTranslationProvider(question))
+        : const AsyncValue<QuestionTranslationBundle?>.data(null);
+    final translationBundle = translationAsync.asData?.value;
+
+    final questionTitleText = question == null
+        ? outcome.questionId
+        : QuestionLocalizationResolver.resolveQuestion(
+            question: question,
+            language: currentLanguage,
+            dynamicTranslatedText: translationBundle?.questionText,
+          ).questionText;
+
+    String resolveOptionText(QuestionAnswerOption opt) {
+      return QuestionLocalizationResolver.resolveOption(
+        option: opt,
+        language: currentLanguage,
+        dynamicTranslatedText: translationBundle?.options[opt.id],
+      ).text;
+    }
+
+    final selectedTexts = <String>[];
+    if (!isUnanswered && question != null) {
+      for (final chosenId in outcome.selectedOptionIds) {
+        final match = question.options
+            .where((o) => o.id == chosenId)
+            .firstOrNull;
+        selectedTexts.add(match != null ? resolveOptionText(match) : chosenId);
+      }
+    } else if (!isUnanswered) {
+      selectedTexts.addAll(outcome.selectedOptionIds);
+    }
+
+    final correctTexts = <String>[];
+    if (_correctOptionIds != null && question != null) {
+      for (final correctId in _correctOptionIds!) {
+        final match = question.options
+            .where((o) => o.id == correctId)
+            .firstOrNull;
+        correctTexts.add(match != null ? resolveOptionText(match) : correctId);
+      }
+    } else if (_correctOptionIds != null) {
+      correctTexts.addAll(_correctOptionIds!);
+    }
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppConstants.spacingSm),
+      borderColor: AppColors.error.withValues(alpha: 0.28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySubtle,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                ),
+                child: Text(
+                  question != null
+                      ? '#${question.questionNumber}'
+                      : outcome.questionId,
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (isUnanswered ? AppColors.warning : AppColors.error)
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                ),
+                child: Text(
+                  isUnanswered
+                      ? l10n.examOutcomeUnansweredBadge
+                      : l10n.examOutcomeIncorrectBadge,
+                  style: AppTextStyles.caption.copyWith(
+                    color: isUnanswered ? AppColors.warning : AppColors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              if (outcome.maxPoints > 0)
+                Text(
+                  '${outcome.awardedPoints}/${outcome.maxPoints} pts',
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingSm),
+          Text(
+            questionTitleText,
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppConstants.spacingSm),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppConstants.spacingSm),
+            decoration: BoxDecoration(
+              color: AppColors.logoutBackground,
+              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+              border: Border.all(
+                color: AppColors.error.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${l10n.examYourAnswerLabel}:',
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  isUnanswered
+                      ? l10n.examNoOptionSelected
+                      : selectedTexts.join(' · '),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_correctOptionIds != null) ...[
+            const SizedBox(height: AppConstants.spacingSm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppConstants.spacingSm),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                border: Border.all(
+                  color: AppColors.success.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${l10n.examCorrectAnswerHeading}:',
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  ...correctTexts.map(
+                    (text) => Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 15,
+                            color: AppColors.success,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              text,
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else if (_answerError != null) ...[
+            const SizedBox(height: AppConstants.spacingXs),
+            Text(
+              _answerError!,
+              style: AppTextStyles.caption.copyWith(color: AppColors.error),
+            ),
+          ],
+          const SizedBox(height: AppConstants.spacingSm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (_correctOptionIds == null)
+                OutlinedButton.icon(
+                  onPressed: _loadingAnswer ? null : _loadCorrectAnswer,
+                  icon: _loadingAnswer
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.visibility_outlined, size: 16),
+                  label: Text(
+                    _loadingAnswer
+                        ? l10n.examLoadingCorrectAnswer
+                        : l10n.examCheckCorrectAnswer,
+                  ),
+                ),
+              if (question != null)
+                TextButton.icon(
+                  onPressed: () {
+                    final router = GoRouter.maybeOf(context);
+                    if (router != null) {
+                      router.push(
+                        '/learning/question/${question.questionNumber}?id=${question.id}',
+                        extra: question,
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: Text(l10n.examOpenQuestionDetail),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
