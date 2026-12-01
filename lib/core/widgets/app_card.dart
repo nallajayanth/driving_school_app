@@ -30,6 +30,14 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget cardContent = ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+
     Widget card = Container(
       margin: margin,
       decoration: BoxDecoration(
@@ -48,10 +56,7 @@ class AppCard extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: Padding(padding: padding, child: child),
-      ),
+      child: cardContent,
     );
 
     if (onTap != null) {
