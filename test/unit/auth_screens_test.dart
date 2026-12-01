@@ -51,6 +51,8 @@ void main() {
         expect(find.text('Sign In'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
         expect(find.text('Register now'), findsOneWidget);
+        expect(find.text('Explore Demo Mode (Offline)'), findsNothing);
+        expect(find.byKey(const ValueKey('language_selector_pill')), findsOneWidget);
       },
     );
 
@@ -167,6 +169,47 @@ void main() {
         expect(find.text('Willkommen, Krishan.patel!'), findsOneWidget);
         expect(find.text('Box 0'), findsOneWidget);
         expect(find.text('Übersicht'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Unauthenticated LoginScreen opens LanguageSelectionScreen from pill and switches DE to EN',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(450, 950));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        LanguagePreferenceNotifier.resetCacheForTesting();
+        SharedPreferences.setMockInitialValues({});
+        final unauthRepo = MockAuthRepository.unauthenticated();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [authRepositoryProvider.overrideWithValue(unauthRepo)],
+            child: const PowerdriveApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Fresh install starts in German on LoginScreen
+        expect(find.text('Willkommen zurück'), findsOneWidget);
+        expect(find.text('Demo-Modus testen (Offline)'), findsNothing);
+        expect(find.text('Explore Demo Mode (Offline)'), findsNothing);
+
+        // Tap language selector pill -> opens /settings/language without auth redirect
+        await tester.tap(find.byKey(const ValueKey('language_selector_pill')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sprache / Language'), findsOneWidget);
+        await tester.tap(find.text('English'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Language / Sprache'), findsOneWidget);
+        await tester.ensureVisible(find.text('Confirm Selection'));
+        await tester.tap(find.text('Confirm Selection'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Welcome back'), findsOneWidget);
+        expect(find.text('Sign In'), findsOneWidget);
       },
     );
   });
