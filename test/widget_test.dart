@@ -1,9 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:driving_school_mobile_app/app/app.dart';
+import 'package:driving_school_mobile_app/features/localization/presentation/language_providers.dart';
 
 void main() {
+  setUp(() {
+    LanguagePreferenceNotifier.resetCacheForTesting();
+    SharedPreferences.setMockInitialValues({
+      'powerdrive_user_preferred_language': 'EN',
+    });
+  });
+
   testWidgets(
     'PowerdriveApp smoke test - verifies initial navigation shell and header',
     (WidgetTester tester) async {
@@ -12,7 +22,10 @@ void main() {
 
       // Verify brand header elements
       expect(find.textContaining('Powerdrive'), findsOneWidget);
-      expect(find.text('Log out'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('app_header_avatar_button')),
+        findsOneWidget,
+      );
 
       // Verify bottom navigation destinations
       expect(find.text('Dashboard'), findsOneWidget);
@@ -32,7 +45,7 @@ void main() {
       expect(find.text('Development Mode · Local Mock Data'), findsOneWidget);
 
       // Welcome Section
-      expect(find.text('Welcome, Krishan Patel !'), findsOneWidget);
+      expect(find.text('Welcome, Krishan Patel!'), findsOneWidget);
       expect(
         find.text(
           "It's great to have you here! Choose how you would like to continue:",
@@ -121,7 +134,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Powerdrive'), findsOneWidget);
-      expect(find.text('Welcome, Krishan Patel !'), findsOneWidget);
+      expect(find.text('Welcome, Krishan Patel!'), findsOneWidget);
       expect(find.text('Box 0'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
