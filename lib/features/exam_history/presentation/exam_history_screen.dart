@@ -9,24 +9,31 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../l10n/l10n_extension.dart';
+import '../../authentication/presentation/auth_providers.dart';
+import '../data/backend_exam_repository.dart';
 import '../domain/exam_attempt.dart';
 import 'exam_providers.dart';
 
-/// Screen displaying preliminary audit statistics, examination history,
-/// and performance trend visualization.
+/// Screen displaying historical preliminary examination attempts and score progression.
 class ExamHistoryScreen extends ConsumerWidget {
   const ExamHistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final historyAsync = ref.watch(examHistoryProvider);
     final totalCountAsync = ref.watch(totalExamsCountProvider);
+    final isDemoMode = ref.watch(isDemoModeProvider);
+    final repo = ref.watch(examRepositoryProvider);
+    final isLiveMode = !isDemoMode && repo is BackendExamRepository;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Your preliminary exams', style: AppTextStyles.h3),
+        title: Text(l10n.examHistoryTitle, style: AppTextStyles.h3),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
+          tooltip: l10n.backTooltip,
           onPressed: () {
             if (Navigator.of(context).canPop()) {
               Navigator.of(context).pop();
@@ -51,10 +58,13 @@ class ExamHistoryScreen extends ConsumerWidget {
                     color: AppColors.error,
                   ),
                   const SizedBox(height: AppConstants.spacingBase),
-                  Text('Failed to load exam history: $err'),
+                  Text(
+                    l10n.examHistoryFailedLoad(err.toString()),
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: AppConstants.spacingBase),
                   AppButton(
-                    label: 'Retry',
+                    label: l10n.commonRetry,
                     isFullWidth: false,
                     onPressed: () {
                       ref.invalidate(examHistoryProvider);
@@ -71,35 +81,44 @@ class ExamHistoryScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Development/Mock badge
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppConstants.spacingSm,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primarySubtle,
+                      color: isLiveMode
+                          ? AppColors.box3Background
+                          : AppColors.primarySubtle,
                       borderRadius: BorderRadius.circular(
                         AppConstants.radiusSm,
                       ),
                       border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.2),
+                        color: isLiveMode
+                            ? AppColors.success.withValues(alpha: 0.4)
+                            : AppColors.primary.withValues(alpha: 0.2),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.insights_rounded,
                           size: 14,
-                          color: AppColors.primary,
+                          color: isLiveMode
+                              ? AppColors.success
+                              : AppColors.primary,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            'AUDIT STATISTICS · HISTORICAL ATTEMPTS (MOCK)',
+                            isLiveMode
+                                ? l10n.examHistoryLiveBadge
+                                : l10n.examHistoryMockBadge,
                             style: AppTextStyles.caption.copyWith(
-                              color: AppColors.primary,
+                              color: isLiveMode
+                                  ? AppColors.success
+                                  : AppColors.primary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -109,7 +128,6 @@ class ExamHistoryScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppConstants.spacingBase),
 
-                  // Top Action Card: Start new preliminary check & total count
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,12 +140,15 @@ class ExamHistoryScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Preliminary Audits',
+                                    l10n.examHistoryHeader,
                                     style: AppTextStyles.h2,
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Total examinations taken: ${totalCountAsync.asData?.value ?? attempts.length}',
+                                    l10n.examHistoryTotalTaken(
+                                      totalCountAsync.asData?.value ??
+                                          attempts.length,
+                                    ),
                                     style: AppTextStyles.bodyMedium.copyWith(
                                       color: AppColors.textSecondary,
                                       fontWeight: FontWeight.w600,
@@ -140,7 +161,7 @@ class ExamHistoryScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: AppConstants.spacingBase),
                         AppButton(
-                          label: 'Start new preliminary check',
+                          label: l10n.examHistoryStartNew,
                           icon: const Icon(Icons.add_rounded, size: 20),
                           onPressed: () => context.go('/preliminary-check'),
                         ),
@@ -150,23 +171,22 @@ class ExamHistoryScreen extends ConsumerWidget {
 
                   const SizedBox(height: AppConstants.spacingLg),
 
-                  // Performance Trend Chart Section (if attempts exist)
                   if (attempts.isNotEmpty) ...[
-                    Text('Performance Trend', style: AppTextStyles.h3),
+                    Text(l10n.examHistoryTrendTitle, style: AppTextStyles.h3),
                     const SizedBox(height: AppConstants.spacingSm),
-                    _buildPerformanceChartCard(attempts),
+                    _buildPerformanceChartCard(context, attempts),
                     const SizedBox(height: AppConstants.spacingLg),
                   ],
 
-                  // History List Header
-                  Text('Examination History', style: AppTextStyles.h3),
+                  Text(l10n.examHistorySectionTitle, style: AppTextStyles.h3),
                   const SizedBox(height: AppConstants.spacingSm),
 
-                  // Attempts list or Empty State
                   if (attempts.isEmpty)
                     _buildEmptyState(context)
                   else
-                    ...attempts.map((attempt) => _buildAttemptCard(attempt)),
+                    ...attempts.map(
+                      (attempt) => _buildAttemptCard(context, attempt),
+                    ),
 
                   const SizedBox(height: AppConstants.spacingXl),
                 ],
@@ -178,8 +198,11 @@ class ExamHistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildPerformanceChartCard(List<ExamAttempt> attempts) {
-    // Reverse chronologically for the chart so oldest is at x=0, newest at x=N-1
+  Widget _buildPerformanceChartCard(
+    BuildContext context,
+    List<ExamAttempt> attempts,
+  ) {
+    final l10n = context.l10n;
     final chronologicalAttempts = attempts.reversed.toList();
     final spots = <FlSpot>[];
 
@@ -195,14 +218,14 @@ class ExamHistoryScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Score Progression (%)',
+                l10n.examHistoryScoreProgression,
                 style: AppTextStyles.labelMedium.copyWith(
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               Text(
-                'Target: 80% (Demo)',
+                l10n.examHistoryTarget,
                 style: AppTextStyles.caption.copyWith(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w600,
@@ -297,22 +320,35 @@ class ExamHistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildAttemptCard(ExamAttempt attempt) {
+  Widget _buildAttemptCard(BuildContext context, ExamAttempt attempt) {
+    final l10n = context.l10n;
     final dateFormat = DateFormat('dd.MM.yyyy, HH:mm');
     final formattedDate = dateFormat.format(attempt.dateTime);
+    final requiresReview = attempt.requiresReview;
     final isPassed = attempt.isPassed;
-    final statusColor = isPassed ? AppColors.success : AppColors.error;
+    final Color statusColor;
+    if (requiresReview) {
+      statusColor = AppColors.warning;
+    } else if (isPassed) {
+      statusColor = AppColors.success;
+    } else {
+      statusColor = AppColors.error;
+    }
+
+    final statusText = requiresReview
+        ? l10n.examResultStatusPending
+        : (isPassed
+              ? l10n.examResultStatusPassed
+              : l10n.examResultStatusFailed);
 
     return AppCard(
       margin: const EdgeInsets.only(bottom: AppConstants.spacingSm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header row: Classes & Date
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Class badge
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -322,7 +358,7 @@ class ExamHistoryScreen extends ConsumerWidget {
                     border: Border.all(color: AppColors.border),
                   ),
                   child: Text(
-                    'Class ${attempt.selectedClasses.join(", ")}',
+                    l10n.learningClassLabel(attempt.selectedClasses.join(', ')),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.caption.copyWith(
@@ -333,7 +369,6 @@ class ExamHistoryScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AppConstants.spacingSm),
-              // Date
               Text(
                 formattedDate,
                 style: AppTextStyles.caption.copyWith(
@@ -344,7 +379,6 @@ class ExamHistoryScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppConstants.spacingSm),
 
-          // Result & Score row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -354,7 +388,9 @@ class ExamHistoryScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      attempt.formattedScore,
+                      requiresReview
+                          ? l10n.examResultStatusPending
+                          : '${attempt.scorePercentage.toStringAsFixed(0)}% (${attempt.pointsScored}/${attempt.maxPoints ?? attempt.totalQuestions})',
                       style: AppTextStyles.h2.copyWith(
                         color: statusColor,
                         fontWeight: FontWeight.w700,
@@ -362,7 +398,10 @@ class ExamHistoryScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${attempt.pointsScored} points of ${attempt.totalQuestions}',
+                      l10n.examHistoryPointsOf(
+                        attempt.pointsScored,
+                        attempt.maxPoints ?? attempt.totalQuestions,
+                      ),
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -371,7 +410,6 @@ class ExamHistoryScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AppConstants.spacingSm),
-              // Status badge
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -384,8 +422,7 @@ class ExamHistoryScreen extends ConsumerWidget {
                     border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                   ),
                   child: Text(
-                    attempt.statusLabel ??
-                        (isPassed ? 'Bestanden' : 'Nicht bestanden'),
+                    statusText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.caption.copyWith(
@@ -403,6 +440,7 @@ class ExamHistoryScreen extends ConsumerWidget {
   }
 
   Widget _buildEmptyState(BuildContext context) {
+    final l10n = context.l10n;
     return AppCard(
       child: Center(
         child: Padding(
@@ -416,10 +454,10 @@ class ExamHistoryScreen extends ConsumerWidget {
                 color: AppColors.textMuted,
               ),
               const SizedBox(height: AppConstants.spacingBase),
-              Text('No preliminary exams taken yet', style: AppTextStyles.h3),
+              Text(l10n.examHistoryEmptyTitle, style: AppTextStyles.h3),
               const SizedBox(height: AppConstants.spacingXs),
               Text(
-                'Complete a preliminary check to record your progress and track performance trends.',
+                l10n.examHistoryEmptySubtitle,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySmall.copyWith(
                   color: AppColors.textSecondary,
@@ -427,7 +465,7 @@ class ExamHistoryScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppConstants.spacingBase),
               AppButton(
-                label: 'Take First Preliminary Check',
+                label: l10n.examHistoryTakeFirst,
                 isFullWidth: false,
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
                 onPressed: () => context.go('/preliminary-check'),
