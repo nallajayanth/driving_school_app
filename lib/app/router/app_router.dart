@@ -73,7 +73,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           isAuthRoute ||
           location.startsWith('/legal/') ||
           location == '/about' ||
-          location == '/help';
+          location == '/help' ||
+          location == '/settings/language';
 
       // Unauthenticated users attempting to access protected screens
       if (!isAuth && !isPublicRoute) {
