@@ -115,7 +115,7 @@ void main() {
       expect(find.text('Mark as reviewed'), findsOneWidget);
 
       // Bookmark button exists and is initially outline
-      final bookmarkFinder = find.byTooltip('Bookmark Question');
+      final bookmarkFinder = find.byTooltip('Bookmark question');
       expect(bookmarkFinder, findsOneWidget);
 
       // Tap bookmark
@@ -304,9 +304,12 @@ void main() {
         final fakeAuthRepo = TestFirebaseAuthRepository();
         const testSummary = StudentLearningSummary(
           totalAvailableQuestions: 74,
+          gwTotalQuestions: 42,
+          bTotalQuestions: 32,
           viewedCount: 22,
           inProgressCount: 9,
           reviewedCount: 14,
+          attemptedCount: 23,
           gwReviewedCount: 10,
           bReviewedCount: 4,
           totalBookmarks: 7,
@@ -341,34 +344,33 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Cloud Firestore live badge is rendered
+        // Synced live badge is rendered
         expect(
-          find.text('LIVE AUSTRIAN LEARNING ACTIVITY · CLOUD FIRESTORE'),
+          find.text('LIVE AUSTRIAN LEARNING ACTIVITY · SYNCED'),
           findsOneWidget,
         );
 
         // Real calculated activity metrics are displayed
-        expect(find.text('74'), findsOneWidget); // Total questions
+        expect(find.text('74 questions'), findsOneWidget); // Total questions
         expect(find.text('22'), findsOneWidget); // Viewed
         expect(find.text('9'), findsOneWidget); // In progress
         expect(find.text('14'), findsOneWidget); // Reviewed
+        expect(find.text('23'), findsOneWidget); // Attempted
 
-        // Category review metrics
-        expect(find.textContaining('10 / 42'), findsOneWidget); // GW
-        expect(find.textContaining('4 / 32'), findsOneWidget); // B
+        // Category review metrics (real catalog denominators)
+        expect(find.text('10 / 42'), findsOneWidget); // GW
+        expect(find.text('4 / 32'), findsOneWidget); // B
         expect(find.text('7 saved'), findsOneWidget); // Bookmarks
 
         // Recently viewed section
-        expect(find.text('Recently viewed questions'), findsOneWidget);
-        expect(find.text('#1'), findsOneWidget);
+        expect(find.text('Recent Practice Activity'), findsOneWidget);
+        expect(find.text('Question #1'), findsOneWidget);
 
-        // STRICT REQUIREMENT VERIFICATION:
-        // None of the unverified grading metrics must appear in live Firebase mode!
-        expect(find.text('Accuracy percentage'), findsNothing);
-        expect(find.text('Exam score'), findsNothing);
-        expect(find.text('Passing percentage'), findsNothing);
-        expect(find.text('Correct answer count'), findsNothing);
-        expect(find.text('Performance ranking'), findsNothing);
+        // When no graded answers exist yet, honest empty state is shown instead of fake percentages
+        expect(
+          find.text('No graded practice or exam answers recorded yet'),
+          findsOneWidget,
+        );
       },
     );
   });
