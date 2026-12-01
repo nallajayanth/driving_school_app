@@ -35,14 +35,38 @@ final backendLearningRepositoryProvider =
 ///
 /// SELECTION POLICY:
 /// - Offline demo mode enabled (`isDemoModeProvider == true`): returns [MockLearningRepository].
-/// - Authenticated / Live environment (Firebase initialized): returns [BackendLearningRepository].
+/// - Authenticated / Live environment (Firebase initialized): returns [FirestoreLearningRepository]
+///   for direct, low-latency, scalable reading of the public 1,415 question catalogue from Cloud Firestore.
 /// - Uninitialized test environment: returns [MockLearningRepository].
 ///
-/// IMPORTANT:
-/// When an authenticated backend request fails, this provider DOES NOT silently
-/// fall back to mock data. Errors are propagated to the UI to present a clear
-/// retry dialog.
+/// NOTE ON BACKEND PRESERVATION:
+/// [BackendLearningRepository] is preserved for secure server-side answer verification and exam scoring.
 final learningRepositoryProvider = Provider<LearningRepository>((ref) {
+  final isDemoMode = ref.watch(isDemoModeProvider);
+  if (isDemoMode) {
+    return ref.watch(mockLearningRepositoryProvider);
+  }
+
+  try {
+    if (Firebase.apps.isNotEmpty) {
+      return ref.watch(firestoreLearningRepositoryProvider);
+    }
+  } catch (_) {
+    // Firebase uninitialized in test runner environment
+  }
+
+  return ref.watch(mockLearningRepositoryProvider);
+});
+
+/// Provider exposing the repository responsible for secure server-side answer verification.
+///
+/// SELECTION POLICY:
+/// - In live / authenticated environments (Firebase initialized and not in offline demo mode):
+///   routes answer verification exclusively to [BackendLearningRepository], which evaluates
+///   correctness authoritatively against the Node.js Express backend (`POST /api/questions/:id/check`).
+/// - Public question catalogue reading remains handled by [FirestoreLearningRepository].
+/// - In demo mode or uninitialized test environments: falls back to [MockLearningRepository].
+final answerCheckingRepositoryProvider = Provider<LearningRepository>((ref) {
   final isDemoMode = ref.watch(isDemoModeProvider);
   if (isDemoMode) {
     return ref.watch(mockLearningRepositoryProvider);
@@ -114,6 +138,72 @@ final questionByIdProvider = FutureProvider.family<Question?, String>((
   final repo = ref.watch(learningRepositoryProvider);
   return repo.getQuestionById(questionId);
 });
+
+/// FutureProvider querying all active questions for a specific topic within a driving class.
+final topicQuestionsProvider =
+    FutureProvider.family<List<Question>, ({String classCode, int topicId})>((
+      ref,
+      params,
+    ) async {
+      final repo = ref.watch(learningRepositoryProvider);
+      if (repo is FirestoreLearningRepository) {
+        return repo.getQuestionsByTopic(
+          params.topicId,
+          drivingClassId: params.classCode,
+        );
+      }
+      final allQuestions = await repo.getQuestions(
+        drivingClassId: params.classCode,
+      );
+      return allQuestions
+          .where((q) => q.topicId == params.topicId)
+          .toList(growable: false);
+    });
+
+/// FutureProvider querying a paginated slice of questions from the active repository.
+final paginatedQuestionsProvider =
+    FutureProvider.family<List<Question>, ({String classCode, int? topicId, int limit})>((
+      ref,
+      params,
+    ) async {
+      final repo = ref.watch(learningRepositoryProvider);
+      if (repo is FirestoreLearningRepository) {
+        return repo.getQuestionsPaginated(
+          drivingClassId: params.classCode,
+          topicId: params.topicId,
+          limit: params.limit,
+        );
+      }
+      final questions = await repo.getQuestions(
+        drivingClassId: params.classCode,
+      );
+      return questions.take(params.limit).toList();
+    });
+
+/// Provider for language display preference in question cards and detail view ('bilingual', 'en', 'de').
+final questionLanguageModeProvider =
+    NotifierProvider<QuestionLanguageModeNotifier, String>(() {
+      return QuestionLanguageModeNotifier();
+    });
+
+class QuestionLanguageModeNotifier extends Notifier<String> {
+  @override
+  String build() => 'bilingual';
+
+  void setMode(String mode) {
+    state = mode;
+  }
+
+  void toggleLanguage() {
+    if (state == 'bilingual') {
+      state = 'en';
+    } else if (state == 'en') {
+      state = 'de';
+    } else {
+      state = 'bilingual';
+    }
+  }
+}
 
 /// Interactive study selection notifier managing option selections for questions.
 ///
@@ -237,7 +327,7 @@ class QuestionCheckResultsNotifier
       questionId: const AsyncValue.loading(),
     };
     try {
-      final repo = ref.read(learningRepositoryProvider);
+      final repo = ref.read(answerCheckingRepositoryProvider);
       final result = await repo.checkQuestionAnswer(
         questionId: questionId,
         selectedOptionIds: selectedOptionIds,
@@ -247,16 +337,34 @@ class QuestionCheckResultsNotifier
         questionId: AsyncValue.data(result),
       };
 
+      // Persist both correct and incorrect verified outcomes locally per UID
+      await ref
+          .read(practiceActivityMapProvider.notifier)
+          .recordCheck(
+            questionId: questionId,
+            moduleCode: moduleCode,
+            isCorrect: result.isCorrect,
+            topic: topic,
+            questionNumber: questionNumber,
+          );
+
+      final progressRepo = ref.read(learningProgressRepositoryProvider);
       if (result.isCorrect) {
-        ref
-            .read(learningProgressRepositoryProvider)
-            .markQuestionReviewed(
-              questionId: questionId,
-              moduleCode: moduleCode,
-              reviewed: true,
-              topic: topic,
-              questionNumber: questionNumber,
-            );
+        await progressRepo.markQuestionReviewed(
+          questionId: questionId,
+          moduleCode: moduleCode,
+          reviewed: true,
+          topic: topic,
+          questionNumber: questionNumber,
+        );
+      } else if (selectedOptionIds.isNotEmpty) {
+        await progressRepo.saveSelectedOptions(
+          questionId: questionId,
+          moduleCode: moduleCode,
+          optionIds: selectedOptionIds,
+          topic: topic,
+          questionNumber: questionNumber,
+        );
       }
     } catch (e, st) {
       state = {
