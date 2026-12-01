@@ -8,7 +8,8 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/powerdrive_logo.dart';
-import '../domain/auth_failure.dart';
+import '../../../l10n/l10n_extension.dart';
+import 'auth_error_localizer.dart';
 import 'auth_providers.dart';
 
 /// Password recovery screen enabling learners to request a password reset email.
@@ -26,7 +27,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   bool _isLoading = false;
   bool _isSuccess = false;
-  String? _errorMessage;
+  Object? _errorObject;
 
   @override
   void dispose() {
@@ -39,7 +40,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _errorObject = null;
     });
 
     try {
@@ -55,7 +56,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e is AuthFailure ? e.message : e.toString();
+          _errorObject = e;
         });
       }
     } finally {
@@ -69,6 +70,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final errorMessage =
+        _errorObject != null ? localizeAuthError(l10n, _errorObject!) : null;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -76,6 +81,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          tooltip: l10n.backTooltip,
           onPressed: () => context.pop(),
         ),
       ),
@@ -96,7 +102,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   const SizedBox(height: AppConstants.spacingLg),
 
                   Text(
-                    'Reset your password',
+                    l10n.authForgotTitle,
                     style: AppTextStyles.h1.copyWith(
                       color: AppColors.textPrimary,
                     ),
@@ -104,7 +110,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   ),
                   const SizedBox(height: AppConstants.spacingXs),
                   Text(
-                    'Enter your registered email address and we will send you a password reset link.',
+                    l10n.authForgotSubtitle,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -112,7 +118,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   ),
                   const SizedBox(height: AppConstants.spacingLg),
 
-                  if (_errorMessage != null) ...[
+                  if (errorMessage != null) ...[
                     Container(
                       padding: const EdgeInsets.all(AppConstants.spacingMd),
                       decoration: BoxDecoration(
@@ -132,7 +138,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           const SizedBox(width: AppConstants.spacingSm),
                           Expanded(
                             child: Text(
-                              _errorMessage!,
+                              errorMessage,
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.logout,
                               ),
@@ -163,7 +169,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                           const SizedBox(height: AppConstants.spacingSm),
                           Text(
-                            'Password Reset Email Sent',
+                            l10n.authResetEmailSentTitle,
                             style: AppTextStyles.h3.copyWith(
                               color: const Color(0xFF065F46),
                             ),
@@ -171,7 +177,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                           const SizedBox(height: AppConstants.spacingXs),
                           Text(
-                            'Please check your inbox at ${_emailController.text.trim()} and follow the instructions to reset your password.',
+                            l10n.authResetEmailSentBody(
+                              _emailController.text.trim(),
+                            ),
                             style: AppTextStyles.bodySmall.copyWith(
                               color: const Color(0xFF047857),
                             ),
@@ -182,7 +190,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ),
                     const SizedBox(height: AppConstants.spacingLg),
                     AppButton(
-                      label: 'Back to Sign In',
+                      label: l10n.authBackToSignIn,
                       onPressed: () => context.pop(),
                     ),
                   ] else ...[
@@ -193,7 +201,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'Email Address',
+                              l10n.authEmailLabel,
                               style: AppTextStyles.label.copyWith(
                                 color: AppColors.textPrimary,
                                 fontWeight: FontWeight.w600,
@@ -205,7 +213,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               keyboardType: TextInputType.emailAddress,
                               autocorrect: false,
                               decoration: InputDecoration(
-                                hintText: 'name@example.com',
+                                hintText: l10n.authEmailHint,
                                 prefixIcon: const Icon(
                                   Icons.email_outlined,
                                   color: AppColors.textSecondary,
@@ -243,17 +251,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               ),
                               validator: (val) {
                                 if (val == null || val.trim().isEmpty) {
-                                  return 'Please enter your email address.';
+                                  return l10n.authEmailRequired;
                                 }
                                 if (!val.contains('@')) {
-                                  return 'Please enter a valid email address.';
+                                  return l10n.authEmailInvalid;
                                 }
                                 return null;
                               },
                             ),
                             const SizedBox(height: AppConstants.spacingLg),
                             AppButton(
-                              label: 'Send Reset Link',
+                              label: l10n.authSendResetLink,
                               onPressed: _handleReset,
                               isLoading: _isLoading,
                             ),
@@ -266,7 +274,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       child: GestureDetector(
                         onTap: () => context.pop(),
                         child: Text(
-                          'Back to Sign In',
+                          l10n.authBackToSignIn,
                           style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w700,
