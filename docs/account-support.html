@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account Support & Data Deletion - Arshina IoT Solutions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --radius: 12px;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.65;
+      padding: 0;
+      margin: 0;
+    }
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 1.15rem 1.5rem;
+      display: flex;
+      align-items: center;
+    }
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+    .logo-badge {
+      background: var(--primary);
+      color: white;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.5px;
+    }
+    main {
+      max-width: 900px;
+      margin: 2.5rem auto 4rem auto;
+      padding: 0 1.5rem;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem 3rem;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      margin-bottom: 2rem;
+    }
+    .meta-badge {
+      display: inline-block;
+      background: #eff6ff;
+      color: var(--primary);
+      font-size: 0.825rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      margin-bottom: 1rem;
+    }
+    .meta-badge.danger {
+      background: #fef2f2;
+      color: var(--danger);
+    }
+    h1 {
+      font-size: 2.25rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.025em;
+      margin-bottom: 0.5rem;
+    }
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 1rem;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+    }
+    h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 2rem 0 0.85rem 0;
+    }
+    p, ul, ol {
+      color: #334155;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    ul, ol {
+      padding-left: 1.5rem;
+    }
+    li {
+      margin-bottom: 0.4rem;
+    }
+    .deletion-box {
+      background: #fff5f5;
+      border: 2px solid #fed7d7;
+      border-radius: 10px;
+      padding: 2rem;
+      margin: 2rem 0;
+    }
+    .deletion-box h3 {
+      color: #9b2c2c;
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+    }
+    .step-list {
+      counter-reset: step-counter;
+      list-style: none;
+      padding-left: 0;
+      margin: 1.5rem 0;
+    }
+    .step-list li {
+      position: relative;
+      padding-left: 3rem;
+      margin-bottom: 1.25rem;
+    }
+    .step-list li::before {
+      content: counter(step-counter);
+      counter-increment: step-counter;
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 2rem;
+      height: 2rem;
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .contact-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .contact-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1rem;
+    }
+    .contact-item strong {
+      min-width: 130px;
+      color: #0f172a;
+    }
+    .btn {
+      display: inline-block;
+      background: var(--danger);
+      color: white;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background 0.15s ease;
+      margin-top: 1rem;
+    }
+    .btn:hover {
+      background: var(--danger-hover);
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--bg-card);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+    @media (max-width: 640px) {
+      .card {
+        padding: 1.75rem 1.25rem;
+      }
+      h1 {
+        font-size: 1.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-container">
+      <div class="logo-container">
+        <span class="logo-badge">Arshina</span>
+        <span>Arshina IoT Solutions</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <span class="meta-badge">Help & Assistance</span>
+      <h1>Customer & Technical Support</h1>
+      <p class="subtitle">Official Support Desk for Arshina IoT Solutions applications and platforms</p>
+
+      <p>
+        At <strong>Arshina IoT Solutions</strong>, we are committed to providing reliable support for all our mobile applications and digital platforms, including <em>Powerdrive Learning</em> and our suite of smart technology products.
+      </p>
+
+      <h2>How Can We Help You?</h2>
+      <p>
+        If you have encountered a technical issue, bug, billing question, or require assistance accessing your account, please reach out to our dedicated support desk:
+      </p>
+
+      <div class="contact-card">
+        <div class="contact-item">
+          <strong>Support Email:</strong>
+          <a href="mailto:info@arishnaiotsolutions.com" style="color: var(--primary); font-weight: 600;">info@arishnaiotsolutions.com</a>
+        </div>
+        <div class="contact-item">
+          <strong>Organization:</strong>
+          <span>Arshina IoT Solutions</span>
+        </div>
+        <div class="contact-item">
+          <strong>Response Time:</strong>
+          <span>Within 24 to 48 business hours</span>
+        </div>
+        <div class="contact-item">
+          <strong>Supported Topics:</strong>
+          <span>Account Login, Google Sign-In, Exam Progress Sync, Technical Inquiries, Feature Requests</span>
+        </div>
+      </div>
+
+      <p>
+        When emailing support, please include:
+      </p>
+      <ul>
+        <li>The name of the app you are using (e.g., <em>Powerdrive Learning</em>).</li>
+        <li>Your registered email address.</li>
+        <li>A brief description of your question or issue (with screenshots if applicable).</li>
+      </ul>
+    </div>
+
+    <!-- Google Play Account Deletion Policy Section -->
+    <div class="card" id="delete-account">
+      <span class="meta-badge danger">Data Rights & Privacy</span>
+      <h2 style="margin-top: 0; color: #991b1b; font-size: 1.75rem;">Account & Data Deletion Request</h2>
+      <p class="subtitle">In compliance with Google Play Store Policies, GDPR, and Global Privacy Standards</p>
+
+      <p>
+        You have the complete right to request the permanent deletion of your user account and all personal data associated with your profile at any time.
+      </p>
+
+      <div class="deletion-box">
+        <h3>What Happens When Your Account Is Deleted?</h3>
+        <ul>
+          <li><strong>Identity & Profile Data:</strong> Your name, email address, user ID, and authentication tokens stored in Google Firebase are permanently erased.</li>
+          <li><strong>Progress & Learning Records:</strong> All your study progress, quiz history, exam scores, and Leitner flashcard records are completely deleted from our Cloud Firestore databases.</li>
+          <li><strong>Irreversible:</strong> Account deletion is permanent and cannot be undone. You will lose access to any saved progress.</li>
+          <li><strong>Retention Policy:</strong> No personal data is retained following deletion, with the exception of anonymized crash logs or records required to fulfill statutory legal requirements.</li>
+        </ul>
+      </div>
+
+      <h3>How to Submit an Account Deletion Request</h3>
+      <ol class="step-list">
+        <li>
+          <strong>Send an Email to Our Support Desk:</strong><br>
+          Send an email from your registered account to <a href="mailto:info@arishnaiotsolutions.com?subject=Account%20Deletion%20Request">info@arishnaiotsolutions.com</a>.
+        </li>
+        <li>
+          <strong>Use the Required Subject Line:</strong><br>
+          Please use the subject line: <code>Account Deletion Request</code>.
+        </li>
+        <li>
+          <strong>Specify Your Details:</strong><br>
+          In the body of the email, please provide:
+          <ul>
+            <li>Your registered email address.</li>
+            <li>The name of the application (e.g. <em>Powerdrive Learning</em>).</li>
+          </ul>
+        </li>
+        <li>
+          <strong>Verification & Processing:</strong><br>
+          Our security team will verify your account ownership and permanently purge your account and all associated database records within <strong>14 business days</strong>. You will receive a confirmation email once the process is complete.
+        </li>
+      </ol>
+
+      <a href="mailto:info@arishnaiotsolutions.com?subject=Account%20Deletion%20Request&body=Hello%20Arshina%20Support%2C%0A%0APlease%20permanently%20delete%20my%20account%20and%20all%20associated%20data%20from%20your%20database.%0A%0AApp%20Name%3A%20Powerdrive%20Learning%0ARegistered%20Email%3A%20%5BInsert%20your%20email%20here%5D%0A%0AThank%20you." class="btn">
+        Submit Account Deletion Request via Email
+      </a>
+    </div>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Arshina IoT Solutions. All rights reserved.</p>
+  </footer>
+
+</body>
+</html>
