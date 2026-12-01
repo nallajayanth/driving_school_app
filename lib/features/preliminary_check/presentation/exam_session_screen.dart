@@ -7,10 +7,20 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/language_selector_pill.dart';
+import '../../../l10n/l10n_extension.dart';
+import '../../exam_history/domain/exam_attempt.dart';
 import '../../exam_history/presentation/exam_providers.dart';
 import '../../learning/domain/question.dart';
+import '../../learning/domain/question_localization_resolver.dart';
+import '../../learning/presentation/widgets/question_media_image.dart';
+import '../../localization/data/on_device_translation_service.dart';
+import '../../localization/domain/app_language.dart';
+import '../../localization/presentation/language_providers.dart';
+import '../../localization/presentation/translation_providers.dart';
+import 'exam_result_screen.dart';
 
-/// Screen managing active mock examination question answering and navigation.
+/// Screen managing active timed preliminary examination question answering and navigation.
 class ExamSessionScreen extends ConsumerStatefulWidget {
   const ExamSessionScreen({super.key});
 
@@ -19,19 +29,40 @@ class ExamSessionScreen extends ConsumerStatefulWidget {
 }
 
 class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
+  void _navigateToResults(ExamAttempt attempt) {
+    if (!mounted) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go('/exam-result', extra: attempt);
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => ExamResultScreen(attempt: attempt),
+      ),
+    );
+  }
+
+  String _formatCountdown(int totalSeconds) {
+    final safeSeconds = totalSeconds < 0 ? 0 : totalSeconds;
+    final minutes = safeSeconds ~/ 60;
+    final seconds = safeSeconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
   Future<bool> _confirmExit(BuildContext context) async {
+    final l10n = context.l10n;
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text('Exit Examination?', style: AppTextStyles.h3),
+        title: Text(l10n.examExitDialogTitle, style: AppTextStyles.h3),
         content: Text(
-          'Your current answers in this mock examination session will not be saved.',
+          l10n.examExitDialogMessage,
           style: AppTextStyles.bodyMedium,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Continue Exam'),
+            child: Text(l10n.examContinueButton),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -39,7 +70,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
               foregroundColor: AppColors.textInverse,
             ),
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Exit'),
+            child: Text(l10n.examExitButton),
           ),
         ],
       ),
@@ -51,20 +82,25 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
     BuildContext context,
     ExamSessionState session,
   ) async {
+    final l10n = context.l10n;
     final unanswered = session.totalQuestions - session.answeredCount;
     final message = unanswered > 0
-        ? 'You have answered ${session.answeredCount} of ${session.totalQuestions} questions.\n\n$unanswered questions remain unanswered. Are you sure you want to finish and submit your exam?'
-        : 'You have answered all ${session.totalQuestions} questions. Are you ready to submit your assessment?';
+        ? l10n.examFinishDialogUnanswered(
+            session.answeredCount,
+            session.totalQuestions,
+            unanswered,
+          )
+        : l10n.examFinishDialogAllAnswered(session.totalQuestions);
 
     final shouldSubmit = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text('Finish Examination', style: AppTextStyles.h3),
+        title: Text(l10n.examFinishDialogTitle, style: AppTextStyles.h3),
         content: Text(message, style: AppTextStyles.bodyMedium),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: const Text('Review Questions'),
+            child: Text(l10n.examReviewQuestionsButton),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -72,7 +108,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
               foregroundColor: AppColors.textInverse,
             ),
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: const Text('Finish & Submit'),
+            child: Text(l10n.examFinishAndSubmitButton),
           ),
         ],
       ),
@@ -81,20 +117,22 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
     if (shouldSubmit == true && context.mounted) {
       final attempt = await ref.read(examSessionProvider.notifier).submitExam();
 
-      if (attempt != null && context.mounted) {
-        context.go('/exam-result', extra: attempt);
-      } else if (context.mounted) {
-        final err = ref.read(examSessionProvider).errorMessage ??
-            'Submission failed. Please check your connection and try again.';
+      if (attempt == null && context.mounted) {
+        final rawErr = ref.read(examSessionProvider).errorMessage;
+        final err = (rawErr != null && rawErr.contains('signed in'))
+            ? l10n.examAuthRequiredError
+            : (rawErr ?? l10n.examSubmissionFailed);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(err),
             backgroundColor: AppColors.logout,
             action: SnackBarAction(
-              label: 'Retry',
+              label: l10n.commonRetry,
               textColor: AppColors.textInverse,
-              onPressed: () =>
-                  _showFinishConfirmationDialog(context, ref.read(examSessionProvider)),
+              onPressed: () => _showFinishConfirmationDialog(
+                context,
+                ref.read(examSessionProvider),
+              ),
             ),
           ),
         );
@@ -104,7 +142,46 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final session = ref.watch(examSessionProvider);
+
+    ref.listen<ExamSessionState>(examSessionProvider, (prev, next) {
+      if (prev?.completedAttempt == null && next.completedAttempt != null) {
+        _navigateToResults(next.completedAttempt!);
+        return;
+      }
+      if (next.timedOut &&
+          !next.isSubmitting &&
+          next.completedAttempt == null &&
+          next.errorMessage != null &&
+          prev?.errorMessage != next.errorMessage &&
+          mounted) {
+        final rawErr = next.errorMessage!;
+        final err = rawErr.contains('signed in')
+            ? l10n.examAuthRequiredError
+            : rawErr;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(err),
+            backgroundColor: AppColors.logout,
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(
+              label: l10n.commonRetry,
+              textColor: AppColors.textInverse,
+              onPressed: () => ref
+                  .read(examSessionProvider.notifier)
+                  .submitExam(autoSubmitted: true),
+            ),
+          ),
+        );
+      }
+    });
+
+    final timerColor = session.remainingSeconds <= 60
+        ? AppColors.error
+        : (session.remainingSeconds <= 300
+              ? AppColors.warning
+              : AppColors.primary);
 
     return PopScope(
       canPop: false,
@@ -122,9 +199,10 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          titleSpacing: 0,
           leading: IconButton(
             icon: const Icon(Icons.close_rounded),
-            tooltip: 'Exit exam',
+            tooltip: l10n.exitExamTooltip,
             onPressed: () async {
               final shouldExit = await _confirmExit(context);
               if (shouldExit && context.mounted) {
@@ -137,21 +215,62 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
               }
             },
           ),
-          title: Text('Mock Examination', style: AppTextStyles.h3),
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              l10n.examSessionTitle,
+              style: AppTextStyles.h3,
+            ),
+          ),
           actions: [
-            if (!session.isLoading && session.questions.isNotEmpty)
+            if (!session.isLoading && session.questions.isNotEmpty) ...[
+              Center(
+                child: Container(
+                  key: const ValueKey('exam_countdown_timer'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: timerColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(
+                      AppConstants.radiusPill,
+                    ),
+                    border: Border.all(
+                      color: timerColor.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.timer_outlined, size: 14, color: timerColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        _formatCountdown(session.remainingSeconds),
+                        style: AppTextStyles.caption.copyWith(
+                          color: timerColor,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               TextButton(
                 onPressed: session.isSubmitting
                     ? null
                     : () => _showFinishConfirmationDialog(context, session),
                 child: Text(
-                  'Finish',
+                  l10n.commonFinish,
                   style: AppTextStyles.labelLarge.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+            ],
           ],
         ),
         body: SafeArea(child: _buildSessionBody(context, session)),
@@ -160,8 +279,29 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
   }
 
   Widget _buildSessionBody(BuildContext context, ExamSessionState session) {
+    final l10n = context.l10n;
     if (session.isLoading) {
       return const Center(child: CircularProgressIndicator());
+    }
+
+    if (session.isSubmitting && session.timedOut) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppConstants.spacingLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: AppConstants.spacingBase),
+              Text(
+                l10n.examTimeExpiredSubmitting,
+                style: AppTextStyles.h3,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     if (session.errorMessage != null) {
@@ -176,7 +316,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
               Text(session.errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: AppConstants.spacingBase),
               AppButton(
-                label: 'Go Back',
+                label: l10n.examGoBackButton,
                 isFullWidth: false,
                 onPressed: () {
                   if (context.canPop()) {
@@ -206,13 +346,13 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
               ),
               const SizedBox(height: AppConstants.spacingBase),
               Text(
-                'No mock questions available for the selected classes.',
+                l10n.examNoQuestionsAvailable,
                 style: AppTextStyles.h3,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppConstants.spacingBase),
               AppButton(
-                label: 'Return',
+                label: l10n.examReturnButton,
                 isFullWidth: false,
                 onPressed: () {
                   if (context.canPop()) {
@@ -233,11 +373,32 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
       return const SizedBox.shrink();
     }
 
+    final currentLanguage = ref.watch(languagePreferenceProvider);
+    final forceOriginal = ref.watch(
+      questionShowOriginalProvider(currentQuestion.id),
+    );
+    final hasOfficialEnglish =
+        QuestionLocalizationResolver.hasGenuineEnglishTranslation(
+          currentQuestion,
+        );
+    final translationAsync =
+        (currentLanguage == AppLanguage.english && !hasOfficialEnglish)
+            ? ref.watch(questionDynamicTranslationProvider(currentQuestion))
+            : const AsyncValue<QuestionTranslationBundle?>.data(null);
+    final translationBundle = translationAsync.asData?.value;
+
+    final localizedQuestion = QuestionLocalizationResolver.resolveQuestion(
+      question: currentQuestion,
+      language: currentLanguage,
+      dynamicTranslatedText: translationBundle?.questionText,
+      forceOriginal: forceOriginal,
+    );
+
     final progressRatio = (session.currentIndex + 1) / session.totalQuestions;
 
     return Column(
       children: [
-        // Demo mode banner
+        // Examination mode banner
         Container(
           width: double.infinity,
           color: AppColors.primarySubtle,
@@ -252,7 +413,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Demonstration Examination · Unverified scoring rules',
+                  l10n.examDemoBanner,
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.primaryDark,
                     fontWeight: FontWeight.w600,
@@ -282,28 +443,39 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceVariant,
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusSm,
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceVariant,
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusSm,
+                            ),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Text(
+                            l10n.learningClassLabel(
+                              currentQuestion.drivingClassId,
+                            ),
+                            style: AppTextStyles.caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
                         ),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Text(
-                        'Class ${currentQuestion.drivingClassId}',
-                        style: AppTextStyles.caption.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
+                        const SizedBox(width: 6),
+                        const LanguageSelectorPill(compact: true),
+                      ],
                     ),
                     Text(
-                      'Question ${session.currentIndex + 1} of ${session.totalQuestions}',
+                      l10n.examCounter(
+                        session.currentIndex + 1,
+                        session.totalQuestions,
+                      ),
                       style: AppTextStyles.labelMedium.copyWith(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
@@ -313,42 +485,166 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
                 ),
                 const SizedBox(height: AppConstants.spacingSm),
 
-                // Question number badge
-                Text(
-                  '#${currentQuestion.questionNumber}',
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                // Question number badge & optional AI translation toggle
+                Row(
+                  children: [
+                    Text(
+                      '#${currentQuestion.questionNumber}',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (translationBundle != null) ...[
+                      if (localizedQuestion.isMachineTranslated) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.auto_awesome,
+                                size: 10,
+                                color: Color(0xFFD97706),
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                l10n.questionAiTranslationBadge,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: const Color(0xFF92400E),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      InkWell(
+                        onTap: () {
+                          ref
+                              .read(questionShowOriginalMapProvider.notifier)
+                              .toggle(currentQuestion.id);
+                        },
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusPill,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySubtle,
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusPill,
+                            ),
+                            border: Border.all(color: AppColors.primary),
+                          ),
+                          child: Text(
+                            localizedQuestion.isOriginalForced
+                                ? l10n.questionShowTranslationEn
+                                : l10n.questionShowOriginalDe,
+                            style: AppTextStyles.label.copyWith(
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: AppConstants.spacingXs),
 
                 // Question text
                 Text(
-                  currentQuestion.text,
+                  localizedQuestion.questionText,
                   style: AppTextStyles.h2.copyWith(fontSize: 18),
                 ),
+                if (localizedQuestion.secondaryText != null &&
+                    localizedQuestion.secondaryText!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    localizedQuestion.secondaryText!,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+                if (localizedQuestion.showEnglishUnavailableWarning) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceVariant.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          size: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            localizedQuestion.warningMessage ??
+                                QuestionLocalizationResolver.fallbackWarningMessage,
+                            style: AppTextStyles.caption.copyWith(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppConstants.spacingBase),
 
                 // Optional illustration / diagram placeholder
-                _buildQuestionDiagramPlaceholder(currentQuestion),
+                _buildQuestionDiagramPlaceholder(context, currentQuestion),
 
                 const SizedBox(height: AppConstants.spacingBase),
 
                 // Options list heading & selection mode hint
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppConstants.spacingSm,
+                  runSpacing: 4,
                   children: [
                     Text(
                       currentQuestion.selectionMode ==
                               QuestionSelectionMode.multiple
-                          ? 'Select all correct answers:'
-                          : 'Select the correct answer:',
+                          ? l10n.examSelectAllCorrectAnswers
+                          : l10n.examSelectSingleCorrectAnswer,
                       style: AppTextStyles.labelLarge.copyWith(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: AppConstants.spacingSm),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -367,8 +663,8 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
                       child: Text(
                         currentQuestion.selectionMode ==
                                 QuestionSelectionMode.multiple
-                            ? 'Multiple Choice'
-                            : 'Single Choice',
+                            ? l10n.questionMultipleChoice
+                            : l10n.questionSingleChoice,
                         style: AppTextStyles.caption.copyWith(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -397,8 +693,13 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
                   return _buildAnswerOptionCard(
                     context: context,
                     option: option,
+                    question: currentQuestion,
                     isSelected: isSelected,
                     isMultiple: isMultiple,
+                    currentLanguage: currentLanguage,
+                    dynamicTranslatedText:
+                        translationBundle?.options[option.id],
+                    forceOriginal: forceOriginal,
                     onTap: () {
                       ref
                           .read(examSessionProvider.notifier)
@@ -423,26 +724,18 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
     );
   }
 
-  Widget _buildQuestionDiagramPlaceholder(Question question) {
+  Widget _buildQuestionDiagramPlaceholder(
+    BuildContext context,
+    Question question,
+  ) {
+    final l10n = context.l10n;
     if (question.mediaUrl != null && question.mediaUrl!.isNotEmpty) {
-      return Container(
-        width: double.infinity,
-        height: 180,
-        margin: const EdgeInsets.only(bottom: AppConstants.spacingBase),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          border: Border.all(color: AppColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Image.network(
-          question.mediaUrl!,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => Center(
-            child: Text(
-              'Image unavailable',
-              style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
-            ),
-          ),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppConstants.spacingBase),
+        child: QuestionMediaImage(
+          mediaUrl: question.mediaUrl!,
+          maxHeight: 200,
+          showBorder: true,
         ),
       );
     }
@@ -476,7 +769,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Driving Theory Situation',
+                  l10n.examDiagramTitle,
                   style: AppTextStyles.labelMedium.copyWith(
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -484,7 +777,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Road traffic situation in Austria (Class ${question.drivingClassId})',
+                  l10n.examDiagramSubtitle(question.drivingClassId),
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -502,8 +795,20 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
     required QuestionAnswerOption option,
     required bool isSelected,
     bool isMultiple = false,
+    required AppLanguage currentLanguage,
+    Question? question,
+    String? dynamicTranslatedText,
+    bool forceOriginal = false,
     required VoidCallback onTap,
   }) {
+    final localizedOption = QuestionLocalizationResolver.resolveOption(
+      option: option,
+      language: currentLanguage,
+      question: question,
+      dynamicTranslatedText: dynamicTranslatedText,
+      forceOriginal: forceOriginal,
+    );
+
     return AppCard(
       margin: const EdgeInsets.only(bottom: AppConstants.spacingSm),
       onTap: onTap,
@@ -538,14 +843,31 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
 
           // Option text
           Expanded(
-            child: Text(
-              option.text,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: isSelected
-                    ? AppColors.primaryDark
-                    : AppColors.textPrimary,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  localizedOption.text,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isSelected
+                        ? AppColors.primaryDark
+                        : AppColors.textPrimary,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+                if (localizedOption.secondaryText != null &&
+                    localizedOption.secondaryText!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    localizedOption.secondaryText!,
+                    style: AppTextStyles.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      fontStyle: FontStyle.italic,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -577,7 +899,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
           // Previous button
           Expanded(
             child: AppButton(
-              label: 'Previous',
+              label: context.l10n.commonPrevious,
               variant: AppButtonVariant.outline,
               icon: const Icon(Icons.arrow_back_rounded, size: 18),
               onPressed: session.isFirstQuestion
@@ -593,15 +915,16 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
           Expanded(
             child: session.isLastQuestion
                 ? AppButton(
-                    label: 'Finish',
+                    label: context.l10n.commonFinish,
                     variant: AppButtonVariant.primary,
                     icon: const Icon(Icons.check_circle_rounded, size: 18),
                     isLoading: session.isSubmitting,
-                    onPressed: () =>
-                        _showFinishConfirmationDialog(context, session),
+                    onPressed: session.isSubmitting
+                        ? null
+                        : () => _showFinishConfirmationDialog(context, session),
                   )
                 : AppButton(
-                    label: 'Next',
+                    label: context.l10n.commonNext,
                     variant: AppButtonVariant.primary,
                     icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                     onPressed: () {
