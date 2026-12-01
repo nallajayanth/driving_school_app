@@ -8,7 +8,7 @@ This document records the system architecture, domain models, confirmed platform
 
 - **Platform Navigation:**
   - 4 primary destinations: **Dashboard**, **Learning**, **Preliminary Check**, **Progress**.
-  - Top header: Brand banner ("FAHRSCHULE Powerdrive www.powerdrive.at"), language selector (`DE` / `EN`), and `Log out` action.
+  - Top header: Brand banner ("Powerdrive Learning"), language selector (`DE` / `EN`), and `Log out` action.
   - Secondary screens: **Preliminary Audit Statistics** (accessible from Dashboard quick actions and history navigation).
 
 - **Dashboard:**
