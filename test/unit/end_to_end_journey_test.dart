@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:driving_school_mobile_app/app/app.dart';
 import 'package:driving_school_mobile_app/core/widgets/app_button.dart';
 import 'package:driving_school_mobile_app/features/authentication/presentation/auth_providers.dart';
 import 'package:driving_school_mobile_app/features/exam_history/presentation/exam_providers.dart';
+import 'package:driving_school_mobile_app/features/localization/presentation/language_providers.dart';
 
 void main() {
+  setUp(() {
+    LanguagePreferenceNotifier.resetCacheForTesting();
+    SharedPreferences.setMockInitialValues({
+      'powerdrive_user_preferred_language': 'EN',
+    });
+  });
+
   group('Phase 7 — End-to-End User Journey & Comprehensive Lifecycle Tests', () {
     testWidgets(
       'Full End-to-End Navigation Journey: Tabs, Examination Lifecycle, History Sync & Logout',
@@ -24,7 +33,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 1. Initial Launch at Dashboard
-        expect(find.text('Welcome, Krishan Patel !'), findsOneWidget);
+        expect(find.text('Welcome, Krishan Patel!'), findsOneWidget);
         expect(find.text('Box 0'), findsOneWidget);
         expect(find.text('1426'), findsOneWidget);
 
@@ -51,7 +60,7 @@ void main() {
         // Tab 0: Return to Dashboard
         await tester.tap(find.text('Dashboard'));
         await tester.pumpAndSettle();
-        expect(find.text('Welcome, Krishan Patel !'), findsOneWidget);
+        expect(find.text('Welcome, Krishan Patel!'), findsOneWidget);
 
         // 3. Complete Examination Lifecycle via Shortcut
         await tester.tap(find.text('Start preliminary check'));
@@ -75,7 +84,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // On ExamSessionScreen
-        expect(find.text('Mock Examination'), findsOneWidget);
+        expect(find.text('Preliminary Examination'), findsOneWidget);
         expect(find.text('Question 1 of 5'), findsOneWidget);
 
         // Answer question 1
@@ -106,7 +115,7 @@ void main() {
         // 4. On ExamResultScreen
         expect(find.text('Preliminary Check Completed!'), findsOneWidget);
         expect(
-          find.textContaining('DEMONSTRATION ASSESSMENT ONLY'),
+          find.textContaining('ASSESSMENT NOTICE'),
           findsOneWidget,
         );
 
@@ -134,15 +143,22 @@ void main() {
         // Return to Dashboard tab
         await tester.tap(find.text('Dashboard'));
         await tester.pumpAndSettle();
-        expect(find.text('Welcome, Krishan Patel !'), findsOneWidget);
+        expect(find.text('Welcome, Krishan Patel!'), findsOneWidget);
 
-        // 6. Header Logout Dialog
+        // 6. Profile Navigation & Logout Dialog
+        final avatarBtn = find.byKey(const ValueKey('app_header_avatar_button'));
+        expect(avatarBtn, findsOneWidget);
+        await tester.tap(avatarBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('My Profile'), findsOneWidget);
 
-        // Trigger Logout Dialog
-        await tester.tap(find.text('Log out'));
+        // Scroll to Log out button
+        final logoutBtn = find.text('Log out');
+        await tester.ensureVisible(logoutBtn);
+        await tester.tap(logoutBtn);
         await tester.pumpAndSettle();
         expect(
-          find.text('Are you sure you want to log out of your session?'),
+          find.text('Are you sure you want to log out of your Powerdrive account?'),
           findsOneWidget,
         );
 
@@ -152,7 +168,7 @@ void main() {
         expect(container.read(currentUserProvider).asData?.value, isNotNull);
 
         // Confirm logout
-        await tester.tap(find.text('Log out'));
+        await tester.tap(logoutBtn);
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(TextButton, 'Log out'));
         await tester.pumpAndSettle();
