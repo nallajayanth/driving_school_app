@@ -18,43 +18,63 @@ class QuestionMapper {
       questionId: dto.id,
     );
 
-    final questionNum = extractQuestionNumber(dto.id);
+    final questionNum = dto.questionNumber ?? extractQuestionNumber(dto.id);
 
     final domainOptions = dto.options
         .map(
           (opt) => QuestionAnswerOption(
             id: opt.id,
+            originalOptionId: opt.originalOptionId,
             text: opt.text,
-            isCorrect:
-                null, // Public questions must never reveal the answer key
+            textDe: opt.textDe,
+            textEn: opt.textEn,
+            isCorrect: null, // Public questions must never reveal the answer key
           ),
         )
         .toList(growable: false);
 
-    final resolvedMediaUrl = dto.media?.url ?? dto.media?.storagePath;
+    final resolvedMediaUrl = dto.media?.resolvedPublicUrl ?? dto.media?.url;
 
     final mode = parseSelectionMode(
       selectionMode: dto.selectionMode,
       questionType: dto.questionType,
     );
 
+    final resolvedRequiresImage =
+        dto.requiresImage ||
+        (dto.media?.storagePath != null &&
+            dto.media!.storagePath!.trim().isNotEmpty);
+
+    final learningUnitId = dto.topicId != null
+        ? 'topic_${dto.topicId}'
+        : (dto.topic != null && dto.topic!.isNotEmpty
+            ? 'topic_${dto.topic}'
+            : null);
+
     return Question(
       id: dto.id,
       questionNumber: questionNum,
       drivingClassId: drivingClass,
-      learningUnitId: dto.topic != null && dto.topic!.isNotEmpty
-          ? 'topic_${dto.topic}'
-          : null,
+      originalQuestionId: dto.originalQuestionId,
+      learningUnitId: learningUnitId,
       text: dto.questionText,
+      textDe: dto.questionTextDe,
+      textEn: dto.questionTextEn,
       mediaUrl: resolvedMediaUrl,
       options: domainOptions,
       selectionMode: mode,
       difficulty: dto.difficulty,
+      topicId: dto.topicId,
       topic: dto.topic,
+      subTopic: dto.subTopic,
+      classification: dto.classification,
+      points: dto.points,
       sourceIds: dto.sourceIds,
-      requiresImage: dto.requiresImage,
+      requiresImage: resolvedRequiresImage,
       countryCode: dto.countryCode,
       languageCode: dto.languageCode,
+      translations: dto.translations,
+      metadata: dto.metadata,
     );
   }
 
