@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDWi0VaR8pYa56Lh0GDezGgx3bn5HE3Lk0',
-    appId: '1:1096787298947:android:1de7875c225eb68fbde9b6',
+    appId: '1:1096787298947:android:1088641198652289bde9b6',
     messagingSenderId: '1096787298947',
     projectId: 'driving-school-aiots',
     storageBucket: 'driving-school-aiots.firebasestorage.app',
