@@ -8,7 +8,8 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/powerdrive_logo.dart';
-import '../domain/auth_failure.dart';
+import '../../../l10n/l10n_extension.dart';
+import 'auth_error_localizer.dart';
 import 'auth_providers.dart';
 
 /// Powerdrive Learning Authentication Screen: Login with Email/Password or Google.
@@ -27,7 +28,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isPasswordVisible = false;
   bool _isLoading = false;
   bool _isGoogleLoading = false;
-  String? _errorMessage;
+  Object? _errorObject;
 
   @override
   void dispose() {
@@ -41,7 +42,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _errorObject = null;
     });
 
     try {
@@ -54,15 +55,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
       final authState = ref.read(currentUserProvider);
       if (authState.hasError && mounted) {
-        final err = authState.error;
         setState(() {
-          _errorMessage = err is AuthFailure ? err.message : err.toString();
+          _errorObject = authState.error;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e is AuthFailure ? e.message : e.toString();
+          _errorObject = e;
         });
       }
     } finally {
@@ -77,7 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _handleGoogleLogin() async {
     setState(() {
       _isGoogleLoading = true;
-      _errorMessage = null;
+      _errorObject = null;
     });
 
     try {
@@ -85,15 +85,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
       final authState = ref.read(currentUserProvider);
       if (authState.hasError && mounted) {
-        final err = authState.error;
         setState(() {
-          _errorMessage = err is AuthFailure ? err.message : err.toString();
+          _errorObject = authState.error;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e is AuthFailure ? e.message : e.toString();
+          _errorObject = e;
         });
       }
     } finally {
@@ -108,7 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _handleDemoMode() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _errorObject = null;
     });
     try {
       await ref.read(currentUserProvider.notifier).enableDemoMode();
@@ -123,6 +122,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final errorMessage =
+        _errorObject != null ? localizeAuthError(l10n, _errorObject!) : null;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -144,7 +147,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // Welcome Titles
                   Text(
-                    'Welcome back',
+                    l10n.authLoginWelcome,
                     style: AppTextStyles.h1.copyWith(
                       color: AppColors.textPrimary,
                     ),
@@ -152,7 +155,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: AppConstants.spacingXs),
                   Text(
-                    'Sign in to continue your Austrian driving theory training',
+                    l10n.authLoginSubtitle,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -161,7 +164,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: AppConstants.spacingLg),
 
                   // Error Banner
-                  if (_errorMessage != null) ...[
+                  if (errorMessage != null) ...[
                     Container(
                       padding: const EdgeInsets.all(AppConstants.spacingMd),
                       decoration: BoxDecoration(
@@ -182,7 +185,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(width: AppConstants.spacingSm),
                           Expanded(
                             child: Text(
-                              _errorMessage!,
+                              errorMessage,
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.logout,
                                 fontWeight: FontWeight.w500,
@@ -195,11 +198,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               size: 16,
                               color: AppColors.logout,
                             ),
+                            tooltip: l10n.commonClose,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: () {
                               setState(() {
-                                _errorMessage = null;
+                                _errorObject = null;
                               });
                             },
                           ),
@@ -218,7 +222,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         children: [
                           // Email Field
                           Text(
-                            'Email Address',
+                            l10n.authEmailLabel,
                             style: AppTextStyles.label.copyWith(
                               color: AppColors.textPrimary,
                               fontWeight: FontWeight.w600,
@@ -230,7 +234,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             keyboardType: TextInputType.emailAddress,
                             autocorrect: false,
                             decoration: InputDecoration(
-                              hintText: 'name@example.com',
+                              hintText: l10n.authEmailHint,
                               prefixIcon: const Icon(
                                 Icons.email_outlined,
                                 color: AppColors.textSecondary,
@@ -268,10 +272,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return 'Please enter your email address.';
+                                return l10n.authEmailRequired;
                               }
                               if (!val.contains('@')) {
-                                return 'Please enter a valid email address.';
+                                return l10n.authEmailInvalid;
                               }
                               return null;
                             },
@@ -283,7 +287,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'Password',
+                                l10n.authPasswordLabel,
                                 style: AppTextStyles.label.copyWith(
                                   color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w600,
@@ -292,7 +296,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               GestureDetector(
                                 onTap: () => context.push('/forgot-password'),
                                 child: Text(
-                                  'Forgot password?',
+                                  l10n.authForgotPassword,
                                   style: AppTextStyles.bodySmall.copyWith(
                                     color: AppColors.primary,
                                     fontWeight: FontWeight.w600,
@@ -313,6 +317,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 size: 20,
                               ),
                               suffixIcon: IconButton(
+                                tooltip: l10n.togglePasswordVisibilityTooltip,
                                 icon: Icon(
                                   _isPasswordVisible
                                       ? Icons.visibility_off_outlined
@@ -358,7 +363,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             validator: (val) {
                               if (val == null || val.isEmpty) {
-                                return 'Please enter your password.';
+                                return l10n.authPasswordRequired;
                               }
                               return null;
                             },
@@ -367,7 +372,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                           // Submit Button
                           AppButton(
-                            label: 'Sign In',
+                            label: l10n.authSignIn,
                             onPressed: _handleEmailLogin,
                             isLoading: _isLoading,
                           ),
@@ -386,7 +391,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           horizontal: AppConstants.spacingMd,
                         ),
                         child: Text(
-                          'OR',
+                          l10n.authOrDivider,
                           style: AppTextStyles.label.copyWith(
                             color: AppColors.textSecondary,
                             fontWeight: FontWeight.w600,
@@ -427,7 +432,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                               const SizedBox(width: AppConstants.spacingSm),
                               Text(
-                                'Continue with Google',
+                                l10n.authContinueWithGoogle,
                                 style: AppTextStyles.label.copyWith(
                                   color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w600,
@@ -439,11 +444,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: AppConstants.spacingLg),
 
                   // Register Link
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        "Don't have an account?",
+                        l10n.authNoAccount,
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -452,7 +458,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       GestureDetector(
                         onTap: () => context.push('/register'),
                         child: Text(
-                          'Register now',
+                          l10n.authRegisterNow,
                           style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w700,
@@ -460,6 +466,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: AppConstants.spacingMd),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: _isLoading ? null : _handleDemoMode,
+                      icon: const Icon(Icons.explore_outlined, size: 16),
+                      label: Text(l10n.authExploreDemoMode),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        textStyle: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
