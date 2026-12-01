@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../l10n/l10n_extension.dart';
 
 /// Search input bar allowing students to look up a question by question number.
 /// Mobile-optimized layout: label above, full-width input with Call action beside it.
@@ -21,7 +22,8 @@ class QuestionSearchBar extends StatefulWidget {
 
 class _QuestionSearchBarState extends State<QuestionSearchBar> {
   final TextEditingController _controller = TextEditingController();
-  String? _errorMessage;
+  bool _emptyError = false;
+  bool _invalidNumberError = false;
 
   @override
   void dispose() {
@@ -33,7 +35,8 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
     final text = _controller.text.trim();
     if (text.isEmpty) {
       setState(() {
-        _errorMessage = 'Please enter a question number';
+        _emptyError = true;
+        _invalidNumberError = false;
       });
       return;
     }
@@ -41,13 +44,15 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
     final parsedNumber = int.tryParse(text);
     if (parsedNumber == null || parsedNumber <= 0) {
       setState(() {
-        _errorMessage = 'Please enter a valid numeric number (e.g. 1278)';
+        _emptyError = false;
+        _invalidNumberError = true;
       });
       return;
     }
 
     setState(() {
-      _errorMessage = null;
+      _emptyError = false;
+      _invalidNumberError = false;
     });
 
     widget.onSearch(parsedNumber);
@@ -55,12 +60,17 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final String? errorMessage = _emptyError
+        ? l10n.learningEnterQuestionNumberError
+        : (_invalidNumberError ? l10n.learningValidNumberError : null);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Label
         Text(
-          'Question number:',
+          l10n.learningQuestionNumberLabel,
           style: AppTextStyles.bodyMedium.copyWith(
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
@@ -82,7 +92,7 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
-                    hintText: 'e.g. 1278',
+                    hintText: l10n.learningSearchHint,
                     hintStyle: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textMuted,
                       fontSize: 13,
@@ -146,7 +156,7 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
                           const Icon(Icons.arrow_forward_rounded, size: 16),
                           const SizedBox(width: 4),
                           Text(
-                            'Call',
+                            l10n.learningCallButton,
                             style: AppTextStyles.button.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -160,7 +170,7 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
         ),
 
         // Inline validation error message
-        if (_errorMessage != null) ...[
+        if (errorMessage != null) ...[
           const SizedBox(height: 6),
           Row(
             children: [
@@ -172,7 +182,7 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  _errorMessage!,
+                  errorMessage,
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.error,
                     fontWeight: FontWeight.w600,
