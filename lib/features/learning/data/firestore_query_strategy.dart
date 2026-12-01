@@ -13,9 +13,6 @@ class FirestoreQueryStrategy {
   /// Default jurisdiction code for Austria.
   static const String defaultCountryCode = 'AT';
 
-  /// Initial catalog language code.
-  static const String defaultLanguageCode = 'en';
-
   /// Resolves the Firestore `moduleCode` filter value for a driving license class.
   ///
   /// Maps app class "GW" -> "GW" and "B" -> "B".
@@ -31,15 +28,18 @@ class FirestoreQueryStrategy {
   }
 
   /// Builds standard Firestore filter parameters for catalogue queries.
+  ///
+  /// Note: The catalogue documents are natively bilingual, so `languageCode` is
+  /// not filtered at the root query level.
   static Map<String, dynamic> buildQuestionsFilter({
     required String drivingClassId,
-    String languageCode = defaultLanguageCode,
+    int? topicId,
     bool activeOnly = true,
     String countryCode = defaultCountryCode,
   }) {
     return {
       'moduleCode': resolveModuleCodeForClass(drivingClassId),
-      'languageCode': languageCode,
+      'topicId': ?topicId,
       if (activeOnly) 'isActive': true,
       'countryCode': countryCode,
     };
