@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../l10n/l10n_extension.dart';
 
 /// Card displaying question count and status for Leitner Box 0 and Subjects 1–3.
 class StatusCard extends StatelessWidget {
@@ -105,7 +106,7 @@ class StatusCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        'questions',
+                        context.l10n.commonQuestionsUnit(questionCount),
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
