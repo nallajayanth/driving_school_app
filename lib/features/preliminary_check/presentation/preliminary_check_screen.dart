@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../l10n/l10n_extension.dart';
 import '../../exam_history/presentation/exam_providers.dart';
 import '../../learning/domain/driving_class.dart';
 
@@ -17,6 +18,7 @@ class PreliminaryCheckScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final eligibleClassesAsync = ref.watch(eligibleExamClassesProvider);
     final selectionState = ref.watch(preliminarySelectionProvider);
 
@@ -37,7 +39,7 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppConstants.spacingBase),
                   Text(
-                    'Unable to load examination classes',
+                    l10n.preCheckUnableLoadClasses,
                     style: AppTextStyles.h3,
                   ),
                   const SizedBox(height: AppConstants.spacingSm),
@@ -48,7 +50,7 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppConstants.spacingBase),
                   AppButton(
-                    label: 'Retry',
+                    label: l10n.commonRetry,
                     isFullWidth: false,
                     onPressed: () =>
                         ref.invalidate(eligibleExamClassesProvider),
@@ -99,7 +101,7 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            'OFFICIAL POWERDRIVE EXAM',
+                            l10n.preCheckOfficialBadge,
                             style: AppTextStyles.caption.copyWith(
                               color: AppColors.primaryDark,
                               fontWeight: FontWeight.w700,
@@ -115,12 +117,12 @@ class PreliminaryCheckScreen extends ConsumerWidget {
 
                   // Title and instructions
                   Text(
-                    'Start preliminary check',
+                    l10n.preCheckTitle,
                     style: AppTextStyles.h1.copyWith(fontSize: 22),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Choose one or more examination classes to begin your preliminary driving theory test.',
+                    l10n.preCheckSubtitle,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textSecondary,
                       height: 1.4,
@@ -129,7 +131,7 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                   const SizedBox(height: AppConstants.spacingLg),
 
                   // Class selection heading
-                  Text('Available Driving Classes', style: AppTextStyles.h3),
+                  Text(l10n.preCheckAvailableClasses, style: AppTextStyles.h3),
                   const SizedBox(height: AppConstants.spacingSm),
 
                   // Class items
@@ -180,7 +182,9 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Total: ${selectionState.totalQuestions} questions including bonus questions',
+                                    l10n.preCheckTotalQuestions(
+                                      selectionState.totalQuestions,
+                                    ),
                                     style: AppTextStyles.bodyLarge.copyWith(
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.textPrimary,
@@ -190,8 +194,11 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                                   const SizedBox(height: 2),
                                   Text(
                                     selectionState.selectedClassCodes.isEmpty
-                                        ? 'Select at least one class above'
-                                        : 'Selected: ${selectionState.selectedClassCodes.join(", ")}',
+                                        ? l10n.preCheckSelectAtLeastOne
+                                        : l10n.preCheckSelectedClasses(
+                                            selectionState.selectedClassCodes
+                                                .join(', '),
+                                          ),
                                     style: AppTextStyles.caption.copyWith(
                                       color: AppColors.primary,
                                       fontWeight: FontWeight.w600,
@@ -206,7 +213,7 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                         const Divider(height: 1, color: AppColors.divider),
                         const SizedBox(height: AppConstants.spacingSm),
                         Text(
-                          'Note: The combined GW + B examination rule requires backend confirmation. Total is computed from current repository configuration.',
+                          l10n.preCheckBonusNote,
                           style: AppTextStyles.caption.copyWith(
                             color: AppColors.textMuted,
                             fontStyle: FontStyle.italic,
@@ -221,7 +228,7 @@ class PreliminaryCheckScreen extends ConsumerWidget {
 
                   // Start Preliminary Check primary button
                   AppButton(
-                    label: 'Start preliminary check',
+                    label: l10n.preCheckTitle,
                     icon: const Icon(Icons.play_arrow_rounded, size: 20),
                     onPressed: selectionState.canStart
                         ? () async {
@@ -254,7 +261,13 @@ class PreliminaryCheckScreen extends ConsumerWidget {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    final isGw = dClass.code == 'GW';
+    final l10n = context.l10n;
+    final isGw = dClass.code.toUpperCase() == 'GW';
+    final localizedDesc = isGw
+        ? l10n.preCheckClassGwDesc
+        : (dClass.code.toUpperCase() == 'B'
+              ? l10n.preCheckClassBDesc
+              : dClass.description);
 
     return AppCard(
       margin: const EdgeInsets.only(bottom: AppConstants.spacingSm),
@@ -293,7 +306,10 @@ class PreliminaryCheckScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${dClass.code} — ${dClass.preliminaryExamQuestionsCount} questions',
+                  l10n.preCheckClassItemTitle(
+                    dClass.code,
+                    dClass.preliminaryExamQuestionsCount,
+                  ),
                   style: AppTextStyles.h3.copyWith(
                     color: isSelected
                         ? AppColors.primaryDark
@@ -302,10 +318,10 @@ class PreliminaryCheckScreen extends ConsumerWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (dClass.description != null) ...[
+                if (localizedDesc != null) ...[
                   const SizedBox(height: 2),
                   Text(
-                    dClass.description!,
+                    localizedDesc,
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                       fontSize: 12,
