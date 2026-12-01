@@ -1,139 +1,37 @@
 import 'package:flutter/material.dart';
-import '../constants/app_constants.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../features/authentication/presentation/auth_providers.dart';
+import '../../l10n/l10n_extension.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_text_styles.dart';
+import 'language_selector_pill.dart';
 import 'powerdrive_logo.dart';
 
 /// Reusable top navigation and branding header for the mobile app.
 /// Responsive and overflow-protected across all phone widths.
-class AppHeader extends StatelessWidget implements PreferredSizeWidget {
+class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   const AppHeader({
     super.key,
     this.selectedLanguage,
     this.onLanguageChanged,
     this.onLogout,
+    this.onProfileTap,
+    this.onLanguageTap,
   });
 
   final String? selectedLanguage;
   final ValueChanged<String>? onLanguageChanged;
   final VoidCallback? onLogout;
+  final VoidCallback? onProfileTap;
+  final VoidCallback? onLanguageTap;
 
   @override
   Size get preferredSize => const Size.fromHeight(56.0);
 
-  void _showAboutAppDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-        title: const Row(
-          children: [
-            Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 24),
-            SizedBox(width: 10),
-            Text('About Powerdrive'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color.fromRGBO(16, 185, 129, 0.25),
-                    blurRadius: 16,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.asset(
-                  'assets/images/app_logo.png',
-                  width: 72,
-                  height: 72,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    width: 72,
-                    height: 72,
-                    color: AppColors.primary,
-                    child: const Icon(Icons.school_rounded, color: Colors.white, size: 36),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Powerdrive Learning',
-              style: AppTextStyles.h2.copyWith(fontSize: 18),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Official Austrian Driver Training Platform',
-              style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Syllabus', style: AppTextStyles.caption),
-                      Text(
-                        'Austria GW & B',
-                        style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Cloud Engine', style: AppTextStyles.caption),
-                      Text(
-                        'Vercel + Firestore',
-                        style: AppTextStyles.caption.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.success,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider).value;
+
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -155,55 +53,62 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
           ),
           child: Row(
             children: [
-              // Flexible Brand Logo with About info tap
+              // Flexible Brand Logo
               Expanded(
-                child: InkWell(
-                  onTap: () => _showAboutAppDialog(context),
-                  borderRadius: BorderRadius.circular(8),
-                  child: const PowerdriveLogo(compact: true),
+                child: Semantics(
+                  label: context.l10n.aboutPowerdriveTooltip,
+                  button: true,
+                  child: InkWell(
+                    onTap: () => context.push('/about'),
+                    borderRadius: BorderRadius.circular(8),
+                    child: const PowerdriveLogo(compact: true),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
 
-              // Logout Button Pill
-              Material(
-                color: AppColors.logoutBackground,
-                borderRadius: BorderRadius.circular(AppConstants.radiusPill),
-                child: InkWell(
-                  onTap:
-                      onLogout ??
-                      () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Log out triggered')),
-                        );
-                      },
-                  borderRadius: BorderRadius.circular(AppConstants.radiusPill),
-                  child: Container(
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppConstants.radiusPill),
-                      border: Border.all(color: const Color(0xFFFECACA), width: 1),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.logout_rounded,
-                          size: 14,
-                          color: AppColors.logout,
+              // Language Selector Pill
+              LanguageSelectorPill(onTap: onLanguageTap),
+
+              const SizedBox(width: 8),
+
+              // Profile Avatar Button
+              Tooltip(
+                message: context.l10n.myProfileTooltip,
+                child: Material(
+                  key: const ValueKey('app_header_avatar_button'),
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    onTap: onProfileTap ?? () => context.push('/profile'),
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [AppColors.primary, AppColors.primaryDark],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Log out',
-                          style: AppTextStyles.label.copyWith(
-                            color: AppColors.logout,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 11,
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          (user?.name != null && user!.name.isNotEmpty)
+                              ? user.name[0].toUpperCase()
+                              : 'F',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
