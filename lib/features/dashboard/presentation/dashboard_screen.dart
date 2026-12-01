@@ -6,24 +6,28 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../l10n/l10n_extension.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../exam_history/presentation/exam_providers.dart';
 import '../../learning/data/backend_learning_repository.dart';
 import '../../learning/data/firestore_learning_repository.dart';
 import '../../learning/presentation/learning_providers.dart';
 import '../../progress/domain/learning_progress.dart';
+import '../../progress/domain/student_learning_summary.dart';
 import '../../progress/presentation/progress_providers.dart';
 import 'widgets/dashboard_action_button.dart';
 import 'widgets/status_card.dart';
 import 'widgets/tip_banner.dart';
 
-/// Polished mobile Dashboard Screen following the Powerdrive Learning reference design.
+/// Main home dashboard showing personalized greeting, resume prompt,
+/// quick actions, and live/demo learning progress cards.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final userAsync = ref.watch(currentUserProvider);
-    final progressAsync = ref.watch(learningProgressProvider);
     final isDemoMode = ref.watch(isDemoModeProvider);
     final learningRepo = ref.watch(learningRepositoryProvider);
     final isLiveBackend =
@@ -31,11 +35,25 @@ class DashboardScreen extends ConsumerWidget {
             learningRepo is FirestoreLearningRepository) &&
         !isDemoMode;
 
+    final liveSummaryAsync = isLiveBackend
+        ? ref.watch(studentLearningSummaryProvider)
+        : null;
+    final demoProgressAsync = isLiveBackend
+        ? null
+        : ref.watch(learningProgressProvider);
+
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(currentUserProvider);
-          await ref.read(learningProgressProvider.notifier).refresh();
+          if (isLiveBackend) {
+            ref.invalidate(studentProgressMapProvider);
+            ref.invalidate(bookmarksListProvider);
+            ref.invalidate(examHistoryProvider);
+            ref.invalidate(studentLearningSummaryProvider);
+          } else {
+            await ref.read(learningProgressProvider.notifier).refresh();
+          }
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -46,23 +64,22 @@ class DashboardScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Dev / Mock Data Notice Badge
-              _buildStatusBanner(isLiveBackend),
+              _buildStatusBanner(context, isLiveBackend),
               const SizedBox(height: AppConstants.spacingMd),
 
-              // Welcome Card with Quick Actions
               _buildWelcomeCard(context, ref, userAsync),
               const SizedBox(height: AppConstants.spacingBase),
 
-              // Learning Progress Section
-              _buildProgressSection(context, ref, progressAsync),
+              _buildProgressSection(
+                context,
+                ref,
+                isLiveBackend: isLiveBackend,
+                liveSummaryAsync: liveSummaryAsync,
+                demoProgressAsync: demoProgressAsync,
+              ),
               const SizedBox(height: AppConstants.spacingBase),
 
-              // Learning Tip Banner
-              const TipBanner(
-                tipText:
-                    'Tip: You can switch to the pre-test at any time to test your progress!',
-              ),
+              TipBanner(tipText: l10n.dashboardTipText),
               const SizedBox(height: AppConstants.spacingXl),
             ],
           ),
@@ -71,8 +88,8 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-    /// Environment indicator clarifying whether data is live cloud-connected or local mock.
-  Widget _buildStatusBanner(bool isLive) {
+  Widget _buildStatusBanner(BuildContext context, bool isLive) {
+    final l10n = context.l10n;
     if (isLive) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -94,7 +111,7 @@ class DashboardScreen extends ConsumerWidget {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                'Live Austrian Platform · Cloud Connected',
+                l10n.dashboardLiveBanner,
                 style: AppTextStyles.label.copyWith(
                   color: AppColors.success,
                   fontSize: 11,
@@ -120,11 +137,15 @@ class DashboardScreen extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.verified_user_outlined, size: 13, color: AppColors.primary),
+          const Icon(
+            Icons.verified_user_outlined,
+            size: 13,
+            color: AppColors.primary,
+          ),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              'Development Mode · Local Mock Data',
+              l10n.dashboardDemoBanner,
               style: AppTextStyles.label.copyWith(
                 color: AppColors.primaryDark,
                 fontSize: 11,
@@ -143,10 +164,13 @@ class DashboardScreen extends ConsumerWidget {
     WidgetRef ref,
     AsyncValue userAsync,
   ) {
+    final l10n = context.l10n;
     final userName = userAsync.when(
-      data: (user) => user?.name ?? 'Student',
-      loading: () => 'Student',
-      error: (e, s) => 'Student',
+      data: (user) => (user?.name as String?)?.trim().isNotEmpty == true
+          ? user!.name as String
+          : l10n.commonStudent,
+      loading: () => l10n.commonStudent,
+      error: (e, s) => l10n.commonStudent,
     );
     final resumeState = ref.watch(resumeLearningStateProvider).value;
 
@@ -155,7 +179,6 @@ class DashboardScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Greeting Header
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -187,7 +210,7 @@ class DashboardScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Welcome, $userName !',
+                      l10n.dashboardWelcomeUser(userName),
                       style: AppTextStyles.h1.copyWith(
                         fontSize: 19,
                         letterSpacing: -0.3,
@@ -195,7 +218,7 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Theory Candidate',
+                      l10n.dashboardRoleCandidate,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w500,
@@ -208,7 +231,7 @@ class DashboardScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppConstants.spacingMd),
           Text(
-            "It's great to have you here! Choose how you would like to continue:",
+            l10n.dashboardIntroText,
             style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textSecondary,
               height: 1.4,
@@ -216,7 +239,6 @@ class DashboardScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppConstants.spacingLg),
 
-          // Resume Learning Action (if available)
           if (resumeState != null &&
               resumeState.lastQuestionNumber != null) ...[
             InkWell(
@@ -267,7 +289,7 @@ class DashboardScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Continue Learning',
+                            l10n.dashboardContinueLearning,
                             style: AppTextStyles.label.copyWith(
                               color: AppColors.primaryDark,
                               fontWeight: FontWeight.w700,
@@ -276,7 +298,10 @@ class DashboardScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Resume Question #${resumeState.lastQuestionNumber} (${resumeState.lastModuleCode})',
+                            l10n.dashboardResumeQuestion(
+                              resumeState.lastQuestionNumber!,
+                              resumeState.lastModuleCode,
+                            ),
                             style: AppTextStyles.caption.copyWith(
                               color: AppColors.textSecondary,
                               fontWeight: FontWeight.w500,
@@ -299,144 +324,192 @@ class DashboardScreen extends ConsumerWidget {
             const SizedBox(height: AppConstants.spacingMd),
           ],
 
-          // Shortcut 1: Practice exam questions
           DashboardActionButton(
             emoji: '🧠',
             icon: Icons.psychology_outlined,
-            label: 'Practice exam questions',
-            subtitle: 'Study Official GW & Class B theory modules',
-            onTap: () {
-              context.go('/learning');
-            },
+            label: l10n.dashboardActionPracticeTitle,
+            subtitle: l10n.dashboardActionPracticeSubtitle,
+            onTap: () => context.go('/learning'),
           ),
           const SizedBox(height: AppConstants.spacingSm),
 
-          // Shortcut 2: Start preliminary check
           DashboardActionButton(
             emoji: '📝',
             icon: Icons.assignment_outlined,
-            label: 'Start preliminary check',
-            subtitle: 'Timed mock examination with instant evaluation',
-            onTap: () {
-              context.go('/preliminary-check');
-            },
+            label: l10n.dashboardActionPreCheckTitle,
+            subtitle: l10n.dashboardActionPreCheckSubtitle,
+            onTap: () => context.go('/preliminary-check'),
           ),
           const SizedBox(height: AppConstants.spacingSm),
 
-          // Shortcut 3: Preliminary audit statistics
           DashboardActionButton(
             emoji: '📊',
             icon: Icons.leaderboard_outlined,
-            label: 'Preliminary audit statistics',
-            subtitle: 'Review past attempts, scores & readiness',
-            onTap: () {
-              context.push('/exam-history');
-            },
+            label: l10n.dashboardActionStatsTitle,
+            subtitle: l10n.dashboardActionStatsSubtitle,
+            onTap: () => context.push('/exam-history'),
           ),
         ],
       ),
     );
   }
 
-  /// Progress section with 4 distinct Leitner cards (Box 0 and Subject 1..3).
   Widget _buildProgressSection(
     BuildContext context,
-    WidgetRef ref,
-    AsyncValue<LearningProgress> progressAsync,
-  ) {
+    WidgetRef ref, {
+    required bool isLiveBackend,
+    AsyncValue<StudentLearningSummary>? liveSummaryAsync,
+    AsyncValue<LearningProgress>? demoProgressAsync,
+  }) {
+    final l10n = context.l10n;
     return AppCard(
       padding: const EdgeInsets.all(AppConstants.spacingBase),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section Heading
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySubtle,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.trending_up_rounded,
-                  color: AppColors.primary,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: AppConstants.spacingSm),
-              Expanded(
-                child: Text(
-                  'Your learning progress',
-                  style: AppTextStyles.h2.copyWith(fontSize: 17),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySubtle,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.trending_up_rounded,
+                            color: AppColors.primary,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.spacingSm),
+                        Flexible(
+                          child: Text(
+                            l10n.dashboardProgressTitle,
+                            style: AppTextStyles.h2.copyWith(fontSize: 17),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/progress'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      l10n.dashboardProgressViewDetails,
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppConstants.spacingBase),
 
-          // Reactive progress content
-          progressAsync.when(
-            data: (progress) => _buildStatusCardsLayout(context, progress),
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+          if (isLiveBackend && liveSummaryAsync != null)
+            liveSummaryAsync.when(
+              data: (summary) => _buildLiveCardsLayout(context, summary),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ),
+              error: (err, stack) =>
+                  _buildErrorCard(context, ref, err.toString(), isLive: true),
+            )
+          else if (demoProgressAsync != null)
+            demoProgressAsync.when(
+              data: (progress) => _buildDemoCardsLayout(context, progress),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ),
+              error: (err, stack) =>
+                  _buildErrorCard(context, ref, err.toString(), isLive: false),
             ),
-            error: (err, stack) => _buildErrorCard(ref, err.toString()),
-          ),
         ],
       ),
     );
   }
 
-  /// Renders the 4 status cards adaptively.
-  Widget _buildStatusCardsLayout(
+  Widget _buildLiveCardsLayout(
     BuildContext context,
-    LearningProgress progress,
+    StudentLearningSummary summary,
   ) {
+    final l10n = context.l10n;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isVeryNarrow = constraints.maxWidth < 240;
+        final cards = [
+          StatusCard(
+            title: l10n.progressMetricReviewed,
+            questionCount: summary.reviewedCount,
+            statusLabel: l10n.progressMetricReviewedSub,
+            indicatorColor: AppColors.box3,
+            isActive: summary.reviewedCount > 0,
+            onTap: () => context.go('/progress'),
+          ),
+          StatusCard(
+            title: l10n.progressMetricAttempted,
+            questionCount: summary.attemptedCount,
+            statusLabel: l10n.progressMetricAttemptedSub,
+            indicatorColor: AppColors.box1,
+            isActive: summary.attemptedCount > 0,
+            onTap: () => context.go('/progress'),
+          ),
+          StatusCard(
+            title: l10n.progressMetricViewed,
+            questionCount: summary.viewedCount,
+            statusLabel: l10n.progressMetricViewedSub,
+            indicatorColor: AppColors.primary,
+            isActive: summary.viewedCount > 0,
+            onTap: () => context.go('/learning'),
+          ),
+          StatusCard(
+            title: l10n.progressMetricAvailable,
+            questionCount: summary.totalAvailableQuestions,
+            statusLabel: l10n.progressMetricAvailableSub,
+            indicatorColor: AppColors.box0,
+            isActive: true,
+            onTap: () => context.go('/learning'),
+          ),
+        ];
 
-        if (isVeryNarrow) {
+        if (constraints.maxWidth < 240) {
           return Column(
             children: [
-              StatusCard(
-                title: 'Box 0',
-                questionCount: progress.box0QuestionsCount,
-                statusLabel: 'New or not correct',
-                indicatorColor: AppColors.box0,
-                isActive: true,
-                onTap: () => context.go('/learning'),
-              ),
+              cards[0],
               const SizedBox(height: AppConstants.spacingSm),
-              StatusCard(
-                title: 'Subject 1',
-                questionCount: progress.subject1QuestionsCount,
-                statusLabel: '1x correct',
-                indicatorColor: AppColors.box1,
-                isActive: progress.subject1QuestionsCount > 0,
-                onTap: () => context.go('/learning'),
-              ),
+              cards[1],
               const SizedBox(height: AppConstants.spacingSm),
-              StatusCard(
-                title: 'Subject 2',
-                questionCount: progress.subject2QuestionsCount,
-                statusLabel: 'Correct twice in a row',
-                indicatorColor: AppColors.box2,
-                isActive: progress.subject2QuestionsCount > 0,
-                onTap: () => context.go('/learning'),
-              ),
+              cards[2],
               const SizedBox(height: AppConstants.spacingSm),
-              StatusCard(
-                title: 'Subject 3',
-                questionCount: progress.subject3QuestionsCount,
-                statusLabel: 'Ready for the exam',
-                indicatorColor: AppColors.box3,
-                isActive: progress.subject3QuestionsCount > 0,
-                onTap: () => context.go('/learning'),
-              ),
+              cards[3],
             ],
           );
         }
@@ -445,53 +518,17 @@ class DashboardScreen extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Expanded(
-                  child: StatusCard(
-                    title: 'Box 0',
-                    questionCount: progress.box0QuestionsCount,
-                    statusLabel: 'New or not correct',
-                    indicatorColor: AppColors.box0,
-                    isActive: true,
-                    onTap: () => context.go('/learning'),
-                  ),
-                ),
+                Expanded(child: cards[0]),
                 const SizedBox(width: AppConstants.spacingSm),
-                Expanded(
-                  child: StatusCard(
-                    title: 'Subject 1',
-                    questionCount: progress.subject1QuestionsCount,
-                    statusLabel: '1x correct',
-                    indicatorColor: AppColors.box1,
-                    isActive: progress.subject1QuestionsCount > 0,
-                    onTap: () => context.go('/learning'),
-                  ),
-                ),
+                Expanded(child: cards[1]),
               ],
             ),
             const SizedBox(height: AppConstants.spacingSm),
             Row(
               children: [
-                Expanded(
-                  child: StatusCard(
-                    title: 'Subject 2',
-                    questionCount: progress.subject2QuestionsCount,
-                    statusLabel: 'Correct twice in a row',
-                    indicatorColor: AppColors.box2,
-                    isActive: progress.subject2QuestionsCount > 0,
-                    onTap: () => context.go('/learning'),
-                  ),
-                ),
+                Expanded(child: cards[2]),
                 const SizedBox(width: AppConstants.spacingSm),
-                Expanded(
-                  child: StatusCard(
-                    title: 'Subject 3',
-                    questionCount: progress.subject3QuestionsCount,
-                    statusLabel: 'Ready for the exam',
-                    indicatorColor: AppColors.box3,
-                    isActive: progress.subject3QuestionsCount > 0,
-                    onTap: () => context.go('/learning'),
-                  ),
-                ),
+                Expanded(child: cards[3]),
               ],
             ),
           ],
@@ -500,8 +537,92 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  /// Error state with retry action.
-  Widget _buildErrorCard(WidgetRef ref, String error) {
+  Widget _buildDemoCardsLayout(
+    BuildContext context,
+    LearningProgress progress,
+  ) {
+    final l10n = context.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cards = [
+          StatusCard(
+            title: l10n.dashboardBox0Title,
+            questionCount: progress.box0QuestionsCount,
+            statusLabel: l10n.dashboardBox0Label,
+            indicatorColor: AppColors.box0,
+            isActive: true,
+            onTap: () => context.go('/learning'),
+          ),
+          StatusCard(
+            title: l10n.dashboardSubject1Title,
+            questionCount: progress.subject1QuestionsCount,
+            statusLabel: l10n.dashboardSubject1Label,
+            indicatorColor: AppColors.box1,
+            isActive: progress.subject1QuestionsCount > 0,
+            onTap: () => context.go('/learning'),
+          ),
+          StatusCard(
+            title: l10n.dashboardSubject2Title,
+            questionCount: progress.subject2QuestionsCount,
+            statusLabel: l10n.dashboardSubject2Label,
+            indicatorColor: AppColors.box2,
+            isActive: progress.subject2QuestionsCount > 0,
+            onTap: () => context.go('/learning'),
+          ),
+          StatusCard(
+            title: l10n.dashboardSubject3Title,
+            questionCount: progress.subject3QuestionsCount,
+            statusLabel: l10n.dashboardSubject3Label,
+            indicatorColor: AppColors.box3,
+            isActive: progress.subject3QuestionsCount > 0,
+            onTap: () => context.go('/learning'),
+          ),
+        ];
+
+        if (constraints.maxWidth < 240) {
+          return Column(
+            children: [
+              cards[0],
+              const SizedBox(height: AppConstants.spacingSm),
+              cards[1],
+              const SizedBox(height: AppConstants.spacingSm),
+              cards[2],
+              const SizedBox(height: AppConstants.spacingSm),
+              cards[3],
+            ],
+          );
+        }
+
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: cards[0]),
+                const SizedBox(width: AppConstants.spacingSm),
+                Expanded(child: cards[1]),
+              ],
+            ),
+            const SizedBox(height: AppConstants.spacingSm),
+            Row(
+              children: [
+                Expanded(child: cards[2]),
+                const SizedBox(width: AppConstants.spacingSm),
+                Expanded(child: cards[3]),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildErrorCard(
+    BuildContext context,
+    WidgetRef ref,
+    String error, {
+    required bool isLive,
+  }) {
+    final l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.all(AppConstants.spacingBase),
       decoration: BoxDecoration(
@@ -517,7 +638,7 @@ class DashboardScreen extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Failed to load learning progress',
+                  l10n.dashboardErrorLoadProgress,
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w600,
                     color: AppColors.error,
@@ -534,10 +655,15 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           ElevatedButton.icon(
             onPressed: () {
-              ref.invalidate(learningProgressProvider);
+              if (isLive) {
+                ref.invalidate(studentProgressMapProvider);
+                ref.invalidate(studentLearningSummaryProvider);
+              } else {
+                ref.invalidate(learningProgressProvider);
+              }
             },
             icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('Retry'),
+            label: Text(l10n.commonRetry),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
