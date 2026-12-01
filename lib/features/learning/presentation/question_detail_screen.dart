@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/language_selector_pill.dart';
+import '../../../l10n/l10n_extension.dart';
+import '../../localization/data/on_device_translation_service.dart';
+import '../../localization/domain/app_language.dart';
+import '../../localization/presentation/language_providers.dart';
+import '../../localization/presentation/translation_providers.dart';
 import '../../progress/domain/student_question_progress.dart';
 import '../../progress/presentation/progress_providers.dart';
 import '../domain/question.dart';
+import '../domain/question_localization_resolver.dart';
 import 'learning_providers.dart';
+import 'widgets/question_media_image.dart';
 
 /// Question detail / preview screen reached when a user selects or searches a question.
 ///
@@ -81,14 +90,16 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
     return questionAsync.when(
       data: (question) {
         if (question == null) {
+          final l10n = context.l10n;
           return Scaffold(
             appBar: AppBar(
               title: Text(
-                'Question #${widget.questionNumber}',
+                l10n.questionTitle(widget.questionNumber),
                 style: AppTextStyles.h3,
               ),
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back),
+                tooltip: l10n.backTooltip,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),
@@ -105,13 +116,13 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                     ),
                     const SizedBox(height: AppConstants.spacingBase),
                     Text(
-                      'Question #${widget.questionNumber} not found',
+                      l10n.questionNotFoundTitle(widget.questionNumber),
                       style: AppTextStyles.h2,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppConstants.spacingSm),
                     Text(
-                      'Please verify the question number or select another topic in the catalog.',
+                      l10n.questionNotFoundSubtitle,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -130,11 +141,12 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
       loading: () => Scaffold(
         appBar: AppBar(
           title: Text(
-            'Question #${widget.questionNumber}',
+            context.l10n.questionTitle(widget.questionNumber),
             style: AppTextStyles.h3,
           ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
+            tooltip: context.l10n.backTooltip,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -143,11 +155,12 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
       error: (err, _) => Scaffold(
         appBar: AppBar(
           title: Text(
-            'Question #${widget.questionNumber}',
+            context.l10n.questionTitle(widget.questionNumber),
             style: AppTextStyles.h3,
           ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
+            tooltip: context.l10n.backTooltip,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -163,7 +176,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                   color: AppColors.error,
                 ),
                 const SizedBox(height: AppConstants.spacingBase),
-                Text('Error loading question', style: AppTextStyles.h3),
+                Text(context.l10n.questionErrorLoading, style: AppTextStyles.h3),
                 const SizedBox(height: AppConstants.spacingSm),
                 Text(err.toString(), textAlign: TextAlign.center),
                 const SizedBox(height: AppConstants.spacingBase),
@@ -172,7 +185,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                     questionLookupProvider(widget.questionNumber),
                   ),
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
+                  label: Text(context.l10n.commonRetry),
                 ),
               ],
             ),
@@ -198,18 +211,44 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
     final isChecked = checkResult != null;
     final isExamCorrect = checkResult?.isCorrect == true;
     final correctOptionIds = checkResult?.correctOptionIds ?? const <String>[];
+    final currentLanguage = ref.watch(languagePreferenceProvider);
+    final forceOriginal = ref.watch(questionShowOriginalProvider(question.id));
+    final hasOfficialEnglish =
+        QuestionLocalizationResolver.hasGenuineEnglishTranslation(question);
+    final translationAsync =
+        (currentLanguage == AppLanguage.english && !hasOfficialEnglish)
+            ? ref.watch(questionDynamicTranslationProvider(question))
+            : const AsyncValue<QuestionTranslationBundle?>.data(null);
+    final translationBundle = translationAsync.asData?.value;
 
+    final localizedQuestion = QuestionLocalizationResolver.resolveQuestion(
+      question: question,
+      language: currentLanguage,
+      dynamicTranslatedText: translationBundle?.questionText,
+      forceOriginal: forceOriginal,
+    );
+
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Question #${question.questionNumber}',
+          l10n.questionTitle(question.questionNumber),
           style: AppTextStyles.h3,
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
+          tooltip: l10n.backTooltip,
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
+          // Interactive Language Selector Pill
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: LanguageSelectorPill(),
+            ),
+          ),
+
           // Bookmark Action
           IconButton(
             icon: Icon(
@@ -218,7 +257,9 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                   : Icons.bookmark_border_rounded,
               color: isBookmarked ? const Color(0xFFF59E0B) : null,
             ),
-            tooltip: isBookmarked ? 'Remove Bookmark' : 'Bookmark Question',
+            tooltip: isBookmarked
+                ? l10n.removeBookmarkTooltip
+                : l10n.bookmarkQuestionTooltip,
             onPressed: () {
               ref
                   .read(learningProgressRepositoryProvider)
@@ -249,7 +290,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                     );
               },
               child: Text(
-                'Reset',
+                l10n.commonReset,
                 style: AppTextStyles.labelMedium.copyWith(
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w600,
@@ -283,7 +324,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                     border: Border.all(color: AppColors.primary),
                   ),
                   child: Text(
-                    'Class ${question.drivingClassId}',
+                    l10n.learningClassLabel(question.drivingClassId),
                     style: AppTextStyles.label.copyWith(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -353,8 +394,8 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                       const SizedBox(width: 4),
                       Text(
                         isMultiple
-                            ? 'Multiple Choice'
-                            : (isUnknown ? 'Mode Unknown' : 'Single Choice'),
+                            ? l10n.questionMultipleChoice
+                            : l10n.questionSingleChoice,
                         style: AppTextStyles.label.copyWith(
                           color: isMultiple
                               ? AppColors.primaryDark
@@ -415,7 +456,9 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          isReviewed ? 'Reviewed ✓' : 'Mark as reviewed',
+                          isReviewed
+                              ? l10n.questionReviewedBadge
+                              : l10n.questionMarkAsReviewed,
                           style: AppTextStyles.label.copyWith(
                             color: isReviewed
                                 ? AppColors.success
@@ -432,83 +475,324 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
               ],
             ),
 
-            // Topic description if available
-            if (question.topic != null && question.topic!.isNotEmpty) ...[
-              const SizedBox(height: AppConstants.spacingSm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.folder_open_rounded,
-                      size: 15,
-                      color: AppColors.textSecondary,
+            // Topic and metadata row
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (question.topic != null && question.topic!.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        _formatTopicTitle(question.topic!),
-                        style: AppTextStyles.caption.copyWith(
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.folder_open_rounded,
+                          size: 14,
                           color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
                         ),
-                        overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 5),
+                        Text(
+                          question.topicId != null
+                              ? l10n.questionTopicLabel(
+                                  question.topicId!,
+                                  question.topic!,
+                                )
+                              : _formatTopicTitle(question.topic!),
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (question.subTopic != null && question.subTopic!.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    ),
+                    child: Text(
+                      question.subTopic!,
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                if (question.classification != null &&
+                    question.classification!.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    ),
+                    child: Text(
+                      question.classification!,
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                if (question.points != null && question.points! > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySubtle,
+                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    ),
+                    child: Text(
+                      l10n.commonPointsCount(question.points!),
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
 
             const SizedBox(height: AppConstants.spacingMd),
 
-            // Question Statement Card
+            // Question Statement Card (Bilingual Support)
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // On-Device Translation Status / Toggle Bar
+                  if (translationAsync.isLoading) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: Icon(
+                              Icons.sync_rounded,
+                              size: 14,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.questionTranslatingOnDevice,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.primary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (translationBundle != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if (localizedQuestion.isMachineTranslated)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF3C7),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: const Color(0xFFF59E0B)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.auto_awesome,
+                                    size: 11,
+                                    color: Color(0xFFD97706),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    l10n.questionAiTranslationBadge,
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: const Color(0xFF92400E),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          TextButton.icon(
+                            key: const Key('toggle_translation_button'),
+                            onPressed: () {
+                              ref
+                                  .read(
+                                    questionShowOriginalMapProvider.notifier,
+                                  )
+                                  .toggle(question.id);
+                            },
+                            icon: Icon(
+                              localizedQuestion.isOriginalForced
+                                  ? Icons.translate_rounded
+                                  : Icons.description_outlined,
+                              size: 14,
+                              color: AppColors.primary,
+                            ),
+                            label: Text(
+                              localizedQuestion.isOriginalForced
+                                  ? l10n.questionShowTranslationEn
+                                  : l10n.questionShowOriginalDe,
+                              style: AppTextStyles.label.copyWith(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: AppColors.primarySubtle,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusPill,
+                                ),
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   Text(
-                    question.text,
+                    localizedQuestion.questionText,
                     style: AppTextStyles.bodyLarge.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       fontSize: 16,
                       height: 1.45,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  // Display media illustration ONLY if mediaUrl is non-null and not empty
+                  if (localizedQuestion.secondaryText != null &&
+                      localizedQuestion.secondaryText!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceVariant.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            margin: const EdgeInsets.only(right: 6, top: 1),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: const Text(
+                              'DE',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              localizedQuestion.secondaryText!,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.textSecondary,
+                                fontStyle: FontStyle.italic,
+                                fontSize: 14,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (localizedQuestion.showEnglishUnavailableWarning) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceVariant.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusSm,
+                        ),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.info_outline,
+                            size: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              localizedQuestion.warningMessage ??
+                                  QuestionLocalizationResolver.fallbackWarningMessage,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textSecondary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  // Display media illustration from HTTPS storage
                   if (question.mediaUrl != null &&
                       question.mediaUrl!.isNotEmpty) ...[
                     const SizedBox(height: AppConstants.spacingBase),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusMd,
-                      ),
-                      child: Image.network(
-                        question.mediaUrl!,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: 180,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          height: 120,
-                          color: AppColors.surfaceVariant,
-                          alignment: Alignment.center,
-                          child: Text(
-                            'Image unavailable',
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    QuestionMediaImage(mediaUrl: question.mediaUrl!),
                   ],
                 ],
               ),
@@ -519,15 +803,17 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  isMultiple
-                      ? 'Select all correct options:'
-                      : 'Select the correct option:',
-                  style: AppTextStyles.h3.copyWith(fontSize: 15),
+                Expanded(
+                  child: Text(
+                    isMultiple
+                        ? l10n.questionSelectAllCorrect
+                        : l10n.questionSelectSingleCorrect,
+                    style: AppTextStyles.h3.copyWith(fontSize: 15),
+                  ),
                 ),
                 if (selectedOptions.isNotEmpty)
                   Text(
-                    '${selectedOptions.length} selected',
+                    l10n.questionSelectedCount(selectedOptions.length),
                     style: AppTextStyles.caption.copyWith(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -557,7 +843,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Notice: Question selection mode is unverified. Options cannot be selected.',
+                        l10n.questionUnknownModeNotice,
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -574,6 +860,15 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                   isChecked && correctOptionIds.contains(option.id);
               final isIncorrectSelection =
                   isChecked && isSelected && !isCorrectOption;
+
+              final localizedOption =
+                  QuestionLocalizationResolver.resolveOption(
+                option: option,
+                language: currentLanguage,
+                question: question,
+                dynamicTranslatedText: translationBundle?.options[option.id],
+                forceOriginal: forceOriginal,
+              );
 
               // Color determination
               Color borderColor = isSelected ? AppColors.primary : AppColors.border;
@@ -683,7 +978,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            option.text,
+                            localizedOption.text,
                             style: AppTextStyles.bodyMedium.copyWith(
                               color: isChecked
                                   ? (isCorrectOption
@@ -699,6 +994,18 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                                   : FontWeight.w400,
                             ),
                           ),
+                          if (localizedOption.secondaryText != null &&
+                              localizedOption.secondaryText!.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              localizedOption.secondaryText!,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textSecondary,
+                                fontStyle: FontStyle.italic,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
                           if (isCorrectOption) ...[
                             const SizedBox(height: 4),
                             Row(
@@ -711,7 +1018,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Correct answer',
+                                  l10n.questionCorrectAnswerLabel,
                                   style: AppTextStyles.caption.copyWith(
                                     color: AppColors.success,
                                     fontWeight: FontWeight.w700,
@@ -732,7 +1039,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Your selection (incorrect)',
+                                  l10n.questionIncorrectSelectionLabel,
                                   style: AppTextStyles.caption.copyWith(
                                     color: AppColors.error,
                                     fontWeight: FontWeight.w700,
@@ -772,7 +1079,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Could not verify answer. Please check backend connection.',
+                        _formatVerificationError(l10n, checkAsync.error),
                         style: AppTextStyles.caption.copyWith(
                           color: AppColors.error,
                         ),
@@ -790,7 +1097,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                               questionNumber: question.questionNumber,
                             );
                       },
-                      child: const Text('Retry'),
+                      child: Text(l10n.commonRetry),
                     ),
                   ],
                 ),
@@ -830,8 +1137,8 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                         Expanded(
                           child: Text(
                             isExamCorrect
-                                ? 'Correct! Well done.'
-                                : 'Incorrect answer',
+                                ? l10n.questionResultCorrectTitle
+                                : l10n.questionResultIncorrectTitle,
                             style: AppTextStyles.h3.copyWith(
                               color: isExamCorrect
                                   ? AppColors.success
@@ -856,8 +1163,8 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                       const SizedBox(height: 6),
                       Text(
                         isMultiple
-                            ? 'Review the green highlighted options. In Austria, all correct options must be selected with no incorrect choices.'
-                            : 'Review the correct option highlighted in green above.',
+                            ? l10n.questionMultipleHint
+                            : l10n.questionSingleHint,
                         style: AppTextStyles.caption.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -877,7 +1184,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                             .reset(question.id);
                       },
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Try Again'),
+                      label: Text(l10n.questionTryAgain),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
@@ -920,7 +1227,9 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                             )
                           : const Icon(Icons.fact_check_outlined, size: 20),
                       label: Text(
-                        checkAsync.isLoading ? 'Checking...' : 'Check Answer',
+                        checkAsync.isLoading
+                            ? l10n.questionChecking
+                            : l10n.questionCheckAnswer,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       style: FilledButton.styleFrom(
@@ -961,7 +1270,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                           ),
                         ),
                       ),
-                      child: const Text('Reset selections'),
+                      child: Text(l10n.questionResetSelections),
                     ),
                   ],
                 ],
@@ -989,7 +1298,7 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Notice: Question answering, answer selection, and interactive practice are enabled. Answer verification checks options against the official answer keys, and your study progress is saved automatically.',
+                      l10n.questionPracticeNotice,
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.35,
@@ -1013,5 +1322,21 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
           (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '',
         )
         .join(' ');
+  }
+
+  String _formatVerificationError(AppLocalizations l10n, Object? error) {
+    if (error is ApiException) {
+      if (error.isUnauthorized) {
+        return l10n.questionErrUnauthorized;
+      }
+      if (error.isNotFound) {
+        return l10n.questionErrKeyNotFound;
+      }
+      if (error.isNetworkError) {
+        return l10n.questionErrNetwork;
+      }
+      return error.message;
+    }
+    return l10n.questionErrVerification;
   }
 }
