@@ -158,6 +158,15 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> updateDisplayName(String name) async {
+    final trimmed = name.trim();
+    if (_currentUser != null && trimmed.isNotEmpty) {
+      _currentUser = _currentUser!.copyWith(name: trimmed);
+      _authStreamController.add(_currentUser);
+    }
+  }
+
+  @override
   Future<void> logout() async {
     _currentUser = null;
     _authStreamController.add(null);
