@@ -57,7 +57,7 @@ class GoogleSignInCancelledFailure extends AuthFailure {
 class GoogleSignInConfigFailure extends AuthFailure {
   const GoogleSignInConfigFailure([
     super.message =
-        'Google sign-in is temporarily unavailable. Please sign in with your email & password or try again.',
+        'Google sign-in configuration error. Please check Google Play App Signing SHA-1 in Firebase.',
   ]);
 }
 
