@@ -269,7 +269,7 @@ void main() {
       );
       expect(
         QuestionMapper.toDomain(dtoWithPath).mediaUrl,
-        'questions/images/AT_GW_021.png',
+        'https://xumtxxuclvemggrjpxwz.supabase.co/storage/v1/object/public/question-images/questions/images/AT_GW_021.png',
       );
     });
 
@@ -371,7 +371,7 @@ void main() {
         drivingClassId: 'GW',
       );
       expect(gwFilter['moduleCode'], 'GW');
-      expect(gwFilter['languageCode'], 'en');
+      expect(gwFilter.containsKey('languageCode'), isFalse);
       expect(gwFilter['isActive'], isTrue);
       expect(gwFilter['countryCode'], 'AT');
 
@@ -379,7 +379,7 @@ void main() {
         drivingClassId: 'B',
       );
       expect(bFilter['moduleCode'], 'B');
-      expect(bFilter['languageCode'], 'en');
+      expect(bFilter.containsKey('languageCode'), isFalse);
       expect(bFilter['isActive'], isTrue);
       expect(bFilter['countryCode'], 'AT');
     });
