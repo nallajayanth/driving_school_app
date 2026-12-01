@@ -8,7 +8,8 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/powerdrive_logo.dart';
-import '../domain/auth_failure.dart';
+import '../../../l10n/l10n_extension.dart';
+import 'auth_error_localizer.dart';
 import 'auth_providers.dart';
 
 /// Powerdrive Learning Registration Screen for new student accounts.
@@ -28,7 +29,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   bool _isPasswordVisible = false;
   bool _isLoading = false;
-  String? _errorMessage;
+  Object? _errorObject;
 
   @override
   void dispose() {
@@ -44,7 +45,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _errorObject = null;
     });
 
     try {
@@ -58,15 +59,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
       final authState = ref.read(currentUserProvider);
       if (authState.hasError && mounted) {
-        final err = authState.error;
         setState(() {
-          _errorMessage = err is AuthFailure ? err.message : err.toString();
+          _errorObject = authState.error;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e is AuthFailure ? e.message : e.toString();
+          _errorObject = e;
         });
       }
     } finally {
@@ -80,6 +80,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final errorMessage =
+        _errorObject != null ? localizeAuthError(l10n, _errorObject!) : null;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -87,6 +91,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          tooltip: l10n.backTooltip,
           onPressed: () => context.pop(),
         ),
       ),
@@ -107,7 +112,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const SizedBox(height: AppConstants.spacingLg),
 
                   Text(
-                    'Create an account',
+                    l10n.authRegisterTitle,
                     style: AppTextStyles.h1.copyWith(
                       color: AppColors.textPrimary,
                     ),
@@ -115,7 +120,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: AppConstants.spacingXs),
                   Text(
-                    'Start preparing for your Austrian driving licence exam',
+                    l10n.authRegisterSubtitle,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -123,7 +128,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: AppConstants.spacingLg),
 
-                  if (_errorMessage != null) ...[
+                  if (errorMessage != null) ...[
                     Container(
                       padding: const EdgeInsets.all(AppConstants.spacingMd),
                       decoration: BoxDecoration(
@@ -144,7 +149,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           const SizedBox(width: AppConstants.spacingSm),
                           Expanded(
                             child: Text(
-                              _errorMessage!,
+                              errorMessage,
                               style: AppTextStyles.bodySmall.copyWith(
                                 color: AppColors.logout,
                                 fontWeight: FontWeight.w500,
@@ -157,11 +162,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               size: 16,
                               color: AppColors.logout,
                             ),
+                            tooltip: l10n.commonClose,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: () {
                               setState(() {
-                                _errorMessage = null;
+                                _errorObject = null;
                               });
                             },
                           ),
@@ -179,7 +185,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         children: [
                           // Full Name
                           Text(
-                            'Full Name',
+                            l10n.authFullNameLabel,
                             style: AppTextStyles.label.copyWith(
                               color: AppColors.textPrimary,
                               fontWeight: FontWeight.w600,
@@ -190,7 +196,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             controller: _nameController,
                             textCapitalization: TextCapitalization.words,
                             decoration: InputDecoration(
-                              hintText: 'e.g. Krishan Patel',
+                              hintText: l10n.authFullNameHint,
                               prefixIcon: const Icon(
                                 Icons.person_outline_rounded,
                                 color: AppColors.textSecondary,
@@ -228,7 +234,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return 'Please enter your name.';
+                                return l10n.authNameRequired;
                               }
                               return null;
                             },
@@ -237,7 +243,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                           // Email Address
                           Text(
-                            'Email Address',
+                            l10n.authEmailLabel,
                             style: AppTextStyles.label.copyWith(
                               color: AppColors.textPrimary,
                               fontWeight: FontWeight.w600,
@@ -249,7 +255,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             keyboardType: TextInputType.emailAddress,
                             autocorrect: false,
                             decoration: InputDecoration(
-                              hintText: 'name@example.com',
+                              hintText: l10n.authEmailHint,
                               prefixIcon: const Icon(
                                 Icons.email_outlined,
                                 color: AppColors.textSecondary,
@@ -287,10 +293,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return 'Please enter your email address.';
+                                return l10n.authEmailRequired;
                               }
                               if (!val.contains('@')) {
-                                return 'Please enter a valid email address.';
+                                return l10n.authEmailInvalid;
                               }
                               return null;
                             },
@@ -299,7 +305,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                           // Password
                           Text(
-                            'Password (min. 6 characters)',
+                            l10n.authPasswordMinLabel,
                             style: AppTextStyles.label.copyWith(
                               color: AppColors.textPrimary,
                               fontWeight: FontWeight.w600,
@@ -317,6 +323,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 size: 20,
                               ),
                               suffixIcon: IconButton(
+                                tooltip: l10n.togglePasswordVisibilityTooltip,
                                 icon: Icon(
                                   _isPasswordVisible
                                       ? Icons.visibility_off_outlined
@@ -362,10 +369,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             validator: (val) {
                               if (val == null || val.isEmpty) {
-                                return 'Please enter a password.';
+                                return l10n.authPasswordRequired;
                               }
                               if (val.length < 6) {
-                                return 'Password must be at least 6 characters.';
+                                return l10n.authPasswordMinError;
                               }
                               return null;
                             },
@@ -374,7 +381,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                           // Confirm Password
                           Text(
-                            'Confirm Password',
+                            l10n.authConfirmPasswordLabel,
                             style: AppTextStyles.label.copyWith(
                               color: AppColors.textPrimary,
                               fontWeight: FontWeight.w600,
@@ -423,7 +430,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             validator: (val) {
                               if (val != _passwordController.text) {
-                                return 'Passwords do not match.';
+                                return l10n.authPasswordsMismatch;
                               }
                               return null;
                             },
@@ -431,7 +438,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           const SizedBox(height: AppConstants.spacingLg),
 
                           AppButton(
-                            label: 'Create Account',
+                            label: l10n.authCreateAccount,
                             onPressed: _handleRegister,
                             isLoading: _isLoading,
                           ),
@@ -441,11 +448,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: AppConstants.spacingLg),
 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        'Already have an account?',
+                        l10n.authAlreadyHaveAccount,
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -454,7 +462,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       GestureDetector(
                         onTap: () => context.pop(),
                         child: Text(
-                          'Sign in',
+                          l10n.authSignInLink,
                           style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w700,
