@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../l10n/l10n_extension.dart';
 import '../../authentication/data/firebase_auth_repository.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../exam_history/presentation/exam_providers.dart';
+import '../../learning/presentation/learning_providers.dart';
+import '../data/firestore_learning_progress_repository.dart';
+import '../data/practice_activity_repository.dart';
 import '../domain/learning_progress.dart';
 import '../domain/student_learning_summary.dart';
 import '../domain/student_question_progress.dart';
@@ -18,21 +24,28 @@ import 'widgets/topic_progress_card.dart';
 
 /// Progress Dashboard and Learning Analytics Screen.
 ///
-/// Features (Phase 12):
-/// - Live Firebase mode: Displays real Firestore question activity, viewed counts,
-///   in-progress counts, reviewed counts (GW and B), bookmarks count, and recently viewed questions.
-/// - Strictly avoids fabricating scores, accuracy %, pass rates, or rankings without backend grading.
-/// - Offline demo mode: Clearly preserves Leitner box distribution (Fach 0–3) for demo purposes.
+/// - Live mode: Displays real-time saved question progress, verified answer accuracy
+///   (practice checks + backend exam results), topic completion across real catalog
+///   counts, latest exam summary, bookmarks, offline cached state, and recent activity.
+/// - Offline Demo mode: Displays localized Leitner box distribution and mock topics.
 class ProgressScreen extends ConsumerWidget {
-  const ProgressScreen({super.key});
+  const ProgressScreen({super.key, this.forceLiveView});
+
+  /// Optional test hook allowing unit tests to verify the live Progress view
+  /// without instantiating platform Firebase channels.
+  final bool? forceLiveView;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDemoMode = ref.watch(isDemoModeProvider);
     final authRepo = ref.watch(authRepositoryProvider);
-    final isLiveFirebase = authRepo is FirebaseAuthRepository && !isDemoMode;
+    final progressRepo = ref.watch(learningProgressRepositoryProvider);
+    final isLive = forceLiveView ??
+        (!isDemoMode &&
+            (authRepo is FirebaseAuthRepository ||
+                progressRepo is FirestoreLearningProgressRepository));
 
-    if (!isLiveFirebase) {
+    if (!isLive) {
       return _buildDemoModeScaffold(context, ref);
     }
 
@@ -40,19 +53,27 @@ class ProgressScreen extends ConsumerWidget {
   }
 
   // ===========================================================================
-  // LIVE FIREBASE LEARNING PROGRESS VIEW
+  // LIVE VERIFIED LEARNING PROGRESS VIEW
   // ===========================================================================
 
   Widget _buildLiveFirebaseScaffold(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final summaryAsync = ref.watch(studentLearningSummaryProvider);
+    final practiceOutcomes =
+        ref.watch(practiceActivityMapProvider).value ??
+        const <String, PracticeQuestionOutcome>{};
 
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
-            ref.invalidate(studentLearningSummaryProvider);
             ref.invalidate(studentProgressMapProvider);
             ref.invalidate(bookmarksListProvider);
+            ref.invalidate(practiceActivityMapProvider);
+            ref.invalidate(examHistoryProvider);
+            ref.invalidate(classQuestionsProvider('GW'));
+            ref.invalidate(classQuestionsProvider('B'));
+            ref.invalidate(studentLearningSummaryProvider);
           },
           child: summaryAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -68,10 +89,7 @@ class ProgressScreen extends ConsumerWidget {
                       color: AppColors.error,
                     ),
                     const SizedBox(height: AppConstants.spacingBase),
-                    Text(
-                      'Failed to load learning progress',
-                      style: AppTextStyles.h3,
-                    ),
+                    Text(l10n.progressFailedLoad, style: AppTextStyles.h3),
                     const SizedBox(height: AppConstants.spacingSm),
                     Text(
                       err.toString(),
@@ -80,9 +98,10 @@ class ProgressScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppConstants.spacingBase),
                     AppButton(
-                      label: 'Retry',
+                      label: l10n.commonRetry,
                       isFullWidth: false,
                       onPressed: () {
+                        ref.invalidate(studentProgressMapProvider);
                         ref.invalidate(studentLearningSummaryProvider);
                       },
                     ),
@@ -97,73 +116,47 @@ class ProgressScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Live Cloud Firestore Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppConstants.spacingSm,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.box3Background,
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusSm,
-                        ),
-                        border: Border.all(
-                          color: AppColors.success.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.cloud_done_rounded,
-                            size: 14,
-                            color: AppColors.success,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'LIVE AUSTRIAN LEARNING ACTIVITY · CLOUD FIRESTORE',
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.success,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    // Live / Offline-Cached Status Badge
+                    _buildConnectionBadge(context, summary.isOfflineOrCached),
                     const SizedBox(height: AppConstants.spacingBase),
 
                     // Title & Description
-                    Text('Learning progress', style: AppTextStyles.h1),
+                    Text(l10n.progressTitle, style: AppTextStyles.h1),
                     const SizedBox(height: AppConstants.spacingXs),
                     Text(
-                      'Track your question study progress, reviewed questions, and saved bookmarks.',
+                      l10n.progressLiveSubtitle,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: AppConstants.spacingLg),
+                    const SizedBox(height: AppConstants.spacingBase),
 
-                    // 4 Key Activity Counters Grid
-                    _buildActivityMetricsGrid(summary),
-                    const SizedBox(height: AppConstants.spacingLg),
+                    // Core Metrics Card (Attempted / Reviewed / In-Progress / Viewed)
+                    _buildLiveOverviewCard(context, summary),
+                    const SizedBox(height: AppConstants.spacingBase),
 
-                    // Module Breakdown Card (GW vs Category B Reviewed & Bookmarks)
-                    _buildModuleBreakdownCard(context, summary),
-                    const SizedBox(height: AppConstants.spacingLg),
+                    // Verified Accuracy & Study Streak Card
+                    _buildAccuracyAndStreakCard(context, summary),
+                    const SizedBox(height: AppConstants.spacingBase),
 
-                    // Recently Viewed Questions
-                    Text('Recently viewed questions', style: AppTextStyles.h3),
-                    const SizedBox(height: AppConstants.spacingSm),
-                    if (summary.recentlyViewedQuestions.isEmpty)
-                      _buildEmptyRecentQuestionsCard()
-                    else
-                      ...summary.recentlyViewedQuestions.map(
-                        (q) => _buildRecentQuestionCard(context, q),
-                      ),
+                    // Category Breakdown (Real GW / B totals + Bookmarks)
+                    _buildCategoryBreakdownCard(context, summary),
+                    const SizedBox(height: AppConstants.spacingBase),
+
+                    // Topic-wise Progress & Completed Topics
+                    _LiveTopicsBreakdownSection(summary: summary),
+                    const SizedBox(height: AppConstants.spacingBase),
+
+                    // Latest Exam Result Summary + History link
+                    _buildLatestExamCard(context, summary),
+                    const SizedBox(height: AppConstants.spacingBase),
+
+                    // Recent Question Activity
+                    _buildRecentActivitySection(
+                      context,
+                      summary,
+                      practiceOutcomes,
+                    ),
 
                     const SizedBox(height: AppConstants.spacingXl),
                   ],
@@ -176,118 +169,458 @@ class ProgressScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildActivityMetricsGrid(StudentLearningSummary summary) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricTile(
-                title: 'AVAILABLE',
-                value: '${summary.totalAvailableQuestions}',
-                subtitle: 'Total Questions',
-                emoji: '📚',
-                bgColor: AppColors.primarySubtle,
-                accentColor: AppColors.primaryDark,
+  Widget _buildConnectionBadge(BuildContext context, bool isOfflineOrCached) {
+    final l10n = context.l10n;
+    final bg = isOfflineOrCached
+        ? AppColors.warningSubtle
+        : AppColors.box3Background;
+    final borderColor = isOfflineOrCached
+        ? AppColors.warningBorder
+        : AppColors.success.withValues(alpha: 0.5);
+    final fgColor = isOfflineOrCached ? const Color(0xFFB45309) : AppColors.success;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingSm,
+        vertical: 5,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isOfflineOrCached
+                ? Icons.cloud_off_rounded
+                : Icons.cloud_done_rounded,
+            size: 14,
+            color: fgColor,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              isOfflineOrCached
+                  ? l10n.progressOfflineCachedBadge
+                  : l10n.progressLiveBadge,
+              style: AppTextStyles.caption.copyWith(
+                color: fgColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 10.5,
               ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(width: AppConstants.spacingBase),
-            Expanded(
-              child: _buildMetricTile(
-                title: 'VIEWED',
-                value: '${summary.viewedCount}',
-                subtitle: 'Questions Opened',
-                emoji: '👀',
-                bgColor: const Color(0xFFEFF6FF),
-                accentColor: const Color(0xFF1D4ED8),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppConstants.spacingBase),
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricTile(
-                title: 'IN PROGRESS',
-                value: '${summary.inProgressCount}',
-                subtitle: 'Options Selected',
-                emoji: '⏳',
-                bgColor: const Color(0xFFFEF3C7),
-                accentColor: const Color(0xFFB45309),
-              ),
-            ),
-            const SizedBox(width: AppConstants.spacingBase),
-            Expanded(
-              child: _buildMetricTile(
-                title: 'REVIEWED',
-                value: '${summary.reviewedCount}',
-                subtitle: 'Marked Reviewed',
-                emoji: '✅',
-                bgColor: AppColors.box3Background,
-                accentColor: AppColors.success,
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildMetricTile({
-    required String title,
-    required String value,
-    required String subtitle,
-    required String emoji,
-    required Color bgColor,
-    required Color accentColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spacingMd),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: accentColor.withValues(alpha: 0.2)),
-      ),
+  Widget _buildLiveOverviewCard(
+    BuildContext context,
+    StudentLearningSummary summary,
+  ) {
+    final l10n = context.l10n;
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 18)),
+              const Icon(
+                Icons.analytics_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.progressDemoOverallStats,
+                  style: AppTextStyles.h3,
+                ),
+              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                  color: AppColors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Text(
-                  title,
+                  '${summary.totalAvailableQuestions} ${l10n.commonQuestionsUnit(summary.totalAvailableQuestions)}',
                   style: AppTextStyles.caption.copyWith(
-                    color: accentColor,
-                    fontSize: 9,
+                    color: AppColors.textSecondary,
                     fontWeight: FontWeight.w700,
+                    fontSize: 10.5,
                   ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: AppConstants.spacingBase),
+          Row(
+            children: [
+              Expanded(
+                child: _buildLiveCounterTile(
+                  label: l10n.progressMetricAttempted,
+                  count: summary.attemptedCount,
+                  subLabel: l10n.progressMetricAttemptedSub,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: AppConstants.spacingSm),
+              Expanded(
+                child: _buildLiveCounterTile(
+                  label: l10n.progressMetricReviewed,
+                  count: summary.reviewedCount,
+                  subLabel: l10n.progressMetricReviewedSub,
+                  color: AppColors.success,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppConstants.spacingSm),
+          Row(
+            children: [
+              Expanded(
+                child: _buildLiveCounterTile(
+                  label: l10n.progressMetricInProgress,
+                  count: summary.inProgressCount,
+                  subLabel: l10n.progressMetricInProgressSub,
+                  color: const Color(0xFFD97706),
+                ),
+              ),
+              const SizedBox(width: AppConstants.spacingSm),
+              Expanded(
+                child: _buildLiveCounterTile(
+                  label: l10n.progressMetricViewed,
+                  count: summary.viewedCount,
+                  subLabel: l10n.progressMetricViewedSub,
+                  color: const Color(0xFF0284C7),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveCounterTile({
+    required String label,
+    required int count,
+    required String subLabel,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$count',
+            style: AppTextStyles.h1.copyWith(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subLabel,
+            style: AppTextStyles.caption.copyWith(
+              color: AppColors.textSecondary,
+              fontSize: 10.5,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccuracyAndStreakCard(
+    BuildContext context,
+    StudentLearningSummary summary,
+  ) {
+    final l10n = context.l10n;
+    final hasGraded = summary.totalGradedAnswers > 0;
+    final accuracyPct = summary.accuracyPercentage;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.verified_rounded,
+                size: 18,
+                color: AppColors.success,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.progressAccuracyCardTitle,
+                  style: AppTextStyles.h3,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 13,
+                      color: Color(0xFFD97706),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${l10n.progressStreakLabel}: ${l10n.progressStreakDays(summary.learningStreakDays)}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: const Color(0xFF92400E),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingMd),
+          if (!hasGraded)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                l10n.progressAccuracyNoGraded,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: _buildAccuracyStatTile(
+                    label: l10n.progressCorrectLabel,
+                    value: '${summary.correctAnswersCount}',
+                    color: AppColors.success,
+                  ),
+                ),
+                const SizedBox(width: AppConstants.spacingSm),
+                Expanded(
+                  child: _buildAccuracyStatTile(
+                    label: l10n.progressIncorrectLabel,
+                    value: '${summary.incorrectAnswersCount}',
+                    color: AppColors.error,
+                  ),
+                ),
+                const SizedBox(width: AppConstants.spacingSm),
+                Expanded(
+                  child: _buildAccuracyStatTile(
+                    label: l10n.progressAccuracyLabel,
+                    value: '${accuracyPct!.toStringAsFixed(0)}%',
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccuracyStatTile({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        children: [
           Text(
             value,
-            style: AppTextStyles.h1.copyWith(
-              fontSize: 26,
-              color: accentColor,
+            style: AppTextStyles.h2.copyWith(
+              color: color,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            subtitle,
+            label,
             style: AppTextStyles.caption.copyWith(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryBreakdownCard(
+    BuildContext context,
+    StudentLearningSummary summary,
+  ) {
+    final l10n = context.l10n;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.progressModuleBreakdownTitle, style: AppTextStyles.h3),
+          const SizedBox(height: AppConstants.spacingBase),
+
+          // GW Progress Bar
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'GW (${l10n.progressCategoryGw})',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                '${summary.gwReviewedCount} / ${summary.gwTotalQuestions}',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: summary.gwCompletionPercentage,
+              minHeight: 8,
+              backgroundColor: AppColors.surfaceVariant,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppConstants.spacingMd),
+
+          // B Progress Bar
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'B (${l10n.progressCategoryB})',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                '${summary.bReviewedCount} / ${summary.bTotalQuestions}',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.success,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: summary.bCompletionPercentage,
+              minHeight: 8,
+              backgroundColor: AppColors.surfaceVariant,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppColors.success,
+              ),
+            ),
+          ),
+
+          const Divider(height: 24),
+
+          // Bookmarks Summary Row
+          InkWell(
+            onTap: () => context.go('/learning'),
+            borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.bookmark_rounded,
+                    color: Color(0xFFF59E0B),
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.progressBookmarksLabel,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusPill,
+                      ),
+                    ),
+                    child: Text(
+                      l10n.progressBookmarksSaved(summary.totalBookmarks),
+                      style: AppTextStyles.caption.copyWith(
+                        color: const Color(0xFFD97706),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -295,223 +628,296 @@ class ProgressScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildModuleBreakdownCard(
+  Widget _buildLatestExamCard(
     BuildContext context,
     StudentLearningSummary summary,
   ) {
+    final l10n = context.l10n;
+    final latest = summary.latestExamAttempt;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text('🎯', style: TextStyle(fontSize: 20)),
-              const SizedBox(width: AppConstants.spacingSm),
+              const Icon(
+                Icons.assignment_turned_in_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Review Progress by Category',
+                  l10n.progressLatestExamTitle,
                   style: AppTextStyles.h3,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingBase),
-
-          // GW Questions Reviewed
-          _buildCategoryProgressRow(
-            categoryCode: 'GW',
-            categoryName: 'General Knowledge',
-            reviewedCount: summary.gwReviewedCount,
-            totalCount: 42,
-          ),
-          const SizedBox(height: AppConstants.spacingMd),
-
-          // Category B Questions Reviewed
-          _buildCategoryProgressRow(
-            categoryCode: 'B',
-            categoryName: 'Passenger Car',
-            reviewedCount: summary.bReviewedCount,
-            totalCount: 32,
-          ),
-          const SizedBox(height: AppConstants.spacingBase),
-          const Divider(),
-          const SizedBox(height: AppConstants.spacingSm),
-
-          // Bookmarks total row
-          Row(
-            children: [
-              const Icon(
-                Icons.bookmark_rounded,
-                size: 20,
-                color: Color(0xFFF59E0B),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Bookmarked Questions',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    fontWeight: FontWeight.w600,
+              TextButton(
+                onPressed: () => context.push('/exam-history'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
                   ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
-                  '${summary.totalBookmarks} saved',
+                  l10n.progressViewAllExams,
                   style: AppTextStyles.caption.copyWith(
-                    color: const Color(0xFFB45309),
+                    color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.progressExamSummaryCount(summary.totalExamsCount),
+            style: AppTextStyles.caption.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppConstants.spacingSm),
+          if (latest == null)
+            Text(
+              l10n.progressNoExamsYet,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            )
+          else ...[
+            Builder(
+              builder: (context) {
+                final Color statusColor = latest.requiresReview
+                    ? AppColors.warning
+                    : (latest.isPassed ? AppColors.success : AppColors.error);
+                final String statusLabel = latest.requiresReview
+                    ? l10n.examResultStatusPending
+                    : (latest.isPassed
+                          ? l10n.examResultStatusPassed
+                          : l10n.examResultStatusFailed);
+                final formattedDate = DateFormat(
+                  'dd.MM.yyyy, HH:mm',
+                ).format(latest.dateTime.toLocal());
+
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    border: Border.all(
+                      color: statusColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${l10n.learningClassLabel(latest.selectedClasses.join(', '))} · $formattedDate',
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              latest.requiresReview
+                                  ? statusLabel
+                                  : '${latest.scorePercentage.toStringAsFixed(0)}% · ${l10n.examHistoryPointsOf(latest.pointsScored, latest.maxPoints ?? latest.totalQuestions)}',
+                              style: AppTextStyles.bodyLarge.copyWith(
+                                color: statusColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.radiusPill,
+                          ),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: AppTextStyles.caption.copyWith(
+                            color: statusColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildCategoryProgressRow({
-    required String categoryCode,
-    required String categoryName,
-    required int reviewedCount,
-    required int totalCount,
-  }) {
-    final fraction = totalCount > 0
-        ? (reviewedCount / totalCount).clamp(0.0, 1.0)
-        : 0.0;
-    final percent = (fraction * 100).toInt();
-
+  Widget _buildRecentActivitySection(
+    BuildContext context,
+    StudentLearningSummary summary,
+    Map<String, PracticeQuestionOutcome> practiceOutcomes,
+  ) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.primarySubtle,
-                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-              ),
-              child: Text(
-                categoryCode,
-                style: AppTextStyles.caption.copyWith(
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w800,
+        Text(l10n.progressRecentActivityTitle, style: AppTextStyles.h3),
+        const SizedBox(height: AppConstants.spacingSm),
+
+        if (summary.recentlyViewedQuestions.isEmpty)
+          AppCard(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppConstants.spacingBase,
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.history_toggle_off_rounded,
+                      size: 40,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.progressEmptyRecentTitle,
+                      style: AppTextStyles.bodyLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.progressEmptyRecentSubtitle,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                categoryName,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontWeight: FontWeight.w600,
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: summary.recentlyViewedQuestions.length,
+            separatorBuilder: (context, index) =>
+                const SizedBox(height: AppConstants.spacingSm),
+            itemBuilder: (context, index) {
+              final item = summary.recentlyViewedQuestions[index];
+              final outcome = practiceOutcomes[item.questionId];
+
+              return AppCard(
+                onTap: item.questionNumber != null
+                    ? () {
+                        context.push(
+                          '/learning/question/${item.questionNumber}?id=${item.questionId}',
+                          extra: item.questionId,
+                        );
+                      }
+                    : null,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySubtle,
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusSm,
+                        ),
+                      ),
+                      child: Text(
+                        item.moduleCode,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.questionTitle(item.questionNumber ?? 0),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (item.topic != null && item.topic!.isNotEmpty)
+                            Text(
+                              item.topic!,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (outcome != null) ...[
+                      const SizedBox(width: 6),
+                      _buildOutcomeBadge(context, outcome.isCorrect),
+                    ],
+                    const SizedBox(width: 6),
+                    _buildLiveStatusBadge(context, item.studyStatus),
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$reviewedCount / $totalCount ($percent%)',
-              style: AppTextStyles.caption.copyWith(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: fraction,
-            minHeight: 6,
-            backgroundColor: AppColors.surfaceVariant,
-            valueColor: AlwaysStoppedAnimation<Color>(
-              fraction > 0 ? AppColors.success : AppColors.primary,
-            ),
+              );
+            },
           ),
-        ),
       ],
     );
   }
 
-  Widget _buildRecentQuestionCard(
-    BuildContext context,
-    StudentQuestionProgress progress,
-  ) {
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: AppConstants.spacingSm),
-      onTap: () {
-        if (progress.questionNumber != null) {
-          context.push(
-            '/learning/question/${progress.questionNumber}?id=${progress.questionId}',
-            extra: progress.questionId,
-          );
-        }
-      },
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.primarySubtle,
-              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-            ),
-            child: Text(
-              '#${progress.questionNumber ?? progress.questionId}',
-              style: AppTextStyles.caption.copyWith(
-                color: AppColors.primaryDark,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceVariant,
-              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Text(
-              progress.moduleCode,
-              style: AppTextStyles.caption.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 10,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              progress.topic != null && progress.topic!.isNotEmpty
-                  ? progress.topic!.replaceAll('_', ' ')
-                  : progress.questionId,
-              style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 8),
-          _buildStatusBadge(progress.studyStatus),
-        ],
+  Widget _buildOutcomeBadge(BuildContext context, bool isCorrect) {
+    final l10n = context.l10n;
+    final bg = isCorrect ? AppColors.box3Background : AppColors.logoutBackground;
+    final fg = isCorrect ? AppColors.success : AppColors.error;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+      ),
+      child: Text(
+        isCorrect
+            ? l10n.progressStatusCorrectBadge
+            : l10n.progressStatusIncorrectBadge,
+        style: AppTextStyles.caption.copyWith(
+          color: fg,
+          fontWeight: FontWeight.w700,
+          fontSize: 10,
+        ),
       ),
     );
   }
 
-  Widget _buildStatusBadge(StudyStatus status) {
+  Widget _buildLiveStatusBadge(BuildContext context, StudyStatus status) {
+    final l10n = context.l10n;
     Color bg;
     Color fg;
     String label;
@@ -520,22 +926,22 @@ class ProgressScreen extends ConsumerWidget {
       case StudyStatus.reviewed:
         bg = AppColors.box3Background;
         fg = AppColors.success;
-        label = 'Reviewed';
+        label = l10n.learningStatusReviewed;
         break;
       case StudyStatus.inProgress:
         bg = const Color(0xFFFEF3C7);
         fg = const Color(0xFFD97706);
-        label = 'In Progress';
+        label = l10n.learningStatusInProgress;
         break;
       case StudyStatus.viewed:
         bg = AppColors.primarySubtle;
         fg = AppColors.primary;
-        label = 'Viewed';
+        label = l10n.learningStatusViewed;
         break;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppConstants.radiusSm),
@@ -545,60 +951,25 @@ class ProgressScreen extends ConsumerWidget {
         style: AppTextStyles.caption.copyWith(
           color: fg,
           fontWeight: FontWeight.w700,
-          fontSize: 9,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyRecentQuestionsCard() {
-    return AppCard(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppConstants.spacingBase,
-          ),
-          child: Column(
-            children: [
-              const Icon(
-                Icons.menu_book_outlined,
-                size: 36,
-                color: AppColors.textMuted,
-              ),
-              const SizedBox(height: AppConstants.spacingSm),
-              Text(
-                'No recently viewed questions',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Questions you open in the Learning tab will appear here.',
-                style: AppTextStyles.caption.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ],
-          ),
+          fontSize: 10,
         ),
       ),
     );
   }
 
   // ===========================================================================
-  // OFFLINE DEMO MODE VIEW (PRESERVES EXISTING MOCK LEITNER SYSTEM)
+  // DEMO MODE LEARNING ANALYTICS VIEW
   // ===========================================================================
 
   Widget _buildDemoModeScaffold(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final progressAsync = ref.watch(learningProgressProvider);
 
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () async {
-            await ref.read(learningProgressProvider.notifier).refresh();
-          },
+          onRefresh: () =>
+              ref.read(learningProgressProvider.notifier).refresh(),
           child: progressAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (err, stack) => Center(
@@ -613,10 +984,7 @@ class ProgressScreen extends ConsumerWidget {
                       color: AppColors.error,
                     ),
                     const SizedBox(height: AppConstants.spacingBase),
-                    Text(
-                      'Failed to load learning analytics',
-                      style: AppTextStyles.h3,
-                    ),
+                    Text(l10n.progressFailedDemoLoad, style: AppTextStyles.h3),
                     const SizedBox(height: AppConstants.spacingSm),
                     Text(
                       err.toString(),
@@ -625,11 +993,10 @@ class ProgressScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppConstants.spacingBase),
                     AppButton(
-                      label: 'Retry',
+                      label: l10n.commonRetry,
                       isFullWidth: false,
-                      onPressed: () {
-                        ref.read(learningProgressProvider.notifier).refresh();
-                      },
+                      onPressed: () =>
+                          ref.invalidate(learningProgressProvider),
                     ),
                   ],
                 ),
@@ -642,7 +1009,6 @@ class ProgressScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Development/Mock badge
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppConstants.spacingSm,
@@ -668,11 +1034,12 @@ class ProgressScreen extends ConsumerWidget {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              'DEVELOPMENT PREVIEW · DEMO MODE',
+                              l10n.progressDemoBadge,
                               style: AppTextStyles.caption.copyWith(
                                 color: AppColors.primary,
                                 fontWeight: FontWeight.w700,
                               ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -680,31 +1047,41 @@ class ProgressScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppConstants.spacingBase),
 
-                    // Title & Description
-                    Text('Learning progress', style: AppTextStyles.h1),
+                    Text(l10n.progressTitle, style: AppTextStyles.h1),
                     const SizedBox(height: AppConstants.spacingXs),
                     Text(
-                      'Track your overall learning statistics, Leitner box distribution, and individual topic progress.',
+                      l10n.progressDemoSubtitle,
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: AppConstants.spacingLg),
+                    const SizedBox(height: AppConstants.spacingBase),
 
-                    // Overall Learning Statistics Section
-                    _buildOverallStatistics(context, progress),
-                    const SizedBox(height: AppConstants.spacingLg),
+                    _buildOverallProgressCard(context, progress),
+                    const SizedBox(height: AppConstants.spacingBase),
 
-                    // Subject Distribution Chart (Fach 0 - 3)
                     SubjectDistributionChart(progress: progress),
                     const SizedBox(height: AppConstants.spacingLg),
 
-                    // Topic Progress Section
-                    Text('Progress per topic', style: AppTextStyles.h3),
+                    Text(l10n.progressDemoPerTopic, style: AppTextStyles.h3),
                     const SizedBox(height: AppConstants.spacingSm),
 
                     if (progress.topicsProgress.isEmpty)
-                      _buildEmptyTopicsCard()
+                      AppCard(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(
+                              AppConstants.spacingBase,
+                            ),
+                            child: Text(
+                              l10n.progressDemoNoTopicAnalytics,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
                     else
                       ...progress.topicsProgress.map(
                         (topic) => TopicProgressCard(
@@ -724,81 +1101,148 @@ class ProgressScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildOverallStatistics(
+  Widget _buildOverallProgressCard(
     BuildContext context,
     LearningProgress progress,
   ) {
+    final l10n = context.l10n;
+    final hasAnyAnswered = progress.totalQuestionsAnswered > 0;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text('🎯', style: TextStyle(fontSize: 20)),
-              const SizedBox(width: AppConstants.spacingSm),
+              const Icon(
+                Icons.star_rounded,
+                size: 20,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Overall Learning Statistics',
+                  l10n.progressDemoOverallStats,
                   style: AppTextStyles.h3,
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppConstants.spacingBase),
-
-          // Two metric blocks (adaptive layout)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 280;
-
-              final questionsCard = _buildQuestionsStudiedCard(progress);
-              final levelCard = _buildLevelCard(progress);
-
-              if (isNarrow) {
-                return Column(
-                  children: [
-                    questionsCard,
-                    const SizedBox(height: AppConstants.spacingSm),
-                    levelCard,
-                  ],
-                );
-              }
-
-              return Row(
-                children: [
-                  Expanded(child: questionsCard),
-                  const SizedBox(width: AppConstants.spacingBase),
-                  Expanded(child: levelCard),
-                ],
-              );
-            },
-          ),
-
-          if (progress.totalQuestionsAnswered == 0) ...[
-            const SizedBox(height: AppConstants.spacingBase),
-            Container(
-              padding: const EdgeInsets.all(AppConstants.spacingSm),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.tips_and_updates_outlined,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Ready to begin? Practice questions in the Learning tab to build up your knowledge rank.',
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySubtle,
+                    borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.2),
                     ),
                   ),
-                ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.progressDemoQuestionsStudied,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${progress.totalQuestionsAnswered}',
+                        style: AppTextStyles.h1.copyWith(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.progressDemoQuestionsAnswered,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppConstants.spacingSm),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceVariant,
+                    borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.progressDemoLevel,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Text(
+                            progress.currentLearningLevelIcon,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              progress.currentLearningLevel,
+                              style: AppTextStyles.h2.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.progressDemoMilestoneRank,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (!hasAnyAnswered) ...[
+            const SizedBox(height: AppConstants.spacingBase),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primarySubtle.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                ),
+              ),
+              child: Text(
+                l10n.progressDemoReadyToBegin,
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -806,145 +1250,183 @@ class ProgressScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildQuestionsStudiedCard(LearningProgress progress) {
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spacingMd),
-      decoration: BoxDecoration(
-        color: AppColors.primarySubtle.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('📝', style: TextStyle(fontSize: 18)),
+class _LiveTopicsBreakdownSection extends StatefulWidget {
+  const _LiveTopicsBreakdownSection({required this.summary});
+
+  final StudentLearningSummary summary;
+
+  @override
+  State<_LiveTopicsBreakdownSection> createState() =>
+      _LiveTopicsBreakdownSectionState();
+}
+
+class _LiveTopicsBreakdownSectionState
+    extends State<_LiveTopicsBreakdownSection> {
+  bool _showAll = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final topics = widget.summary.topicBreakdowns;
+    final visible = _showAll || topics.length <= 6
+        ? topics
+        : topics.take(6).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.progressTopicsCompletionTitle,
+                style: AppTextStyles.h3,
+              ),
+            ),
+            if (widget.summary.totalTopicsCount > 0)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                  color: AppColors.primarySubtle,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusPill),
                 ),
                 child: Text(
-                  'STUDIED',
+                  l10n.progressCompletedTopicsSummary(
+                    widget.summary.completedTopicsCount,
+                    widget.summary.totalTopicsCount,
+                  ),
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppConstants.spacingSm),
+        if (topics.isEmpty)
+          AppCard(
+            child: Text(
+              l10n.progressNoTopicsLive,
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          )
+        else ...[
+          ...visible.map((topic) {
+            return AppCard(
+              margin: const EdgeInsets.only(bottom: AppConstants.spacingSm),
+              onTap: () => context.go('/learning'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySubtle,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          topic.moduleCode,
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.primaryDark,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          topic.topicName,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (topic.isCompleted)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.box3Background,
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusPill,
+                            ),
+                          ),
+                          child: Text(
+                            l10n.progressTopicCompletedBadge,
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.success,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          '${topic.reviewedQuestions} / ${topic.totalQuestions}',
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: topic.completionRatio,
+                      minHeight: 6,
+                      backgroundColor: AppColors.surfaceVariant,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        topic.isCompleted
+                            ? AppColors.success
+                            : AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          if (topics.length > 6)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () {
+                  setState(() {
+                    _showAll = !_showAll;
+                  });
+                },
+                child: Text(
+                  _showAll
+                      ? l10n.commonClose
+                      : '${l10n.dashboardProgressViewDetails} (${topics.length})',
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.primary,
-                    fontSize: 9,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingSm),
-          Text(
-            '${progress.totalQuestionsAnswered}',
-            style: AppTextStyles.h1.copyWith(
-              fontSize: 26,
-              color: AppColors.primaryDark,
-              fontWeight: FontWeight.w800,
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Questions answered',
-            style: AppTextStyles.caption.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildLevelCard(LearningProgress progress) {
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spacingMd),
-      decoration: BoxDecoration(
-        color: AppColors.box1Background.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.box1.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                progress.currentLearningLevelIcon,
-                style: const TextStyle(fontSize: 18),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                ),
-                child: Text(
-                  'LEVEL',
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.box1,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingSm),
-          Text(
-            progress.currentLearningLevel,
-            style: AppTextStyles.h1.copyWith(
-              fontSize: 22,
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Milestone rank',
-            style: AppTextStyles.caption.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyTopicsCard() {
-    return AppCard(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppConstants.spacingBase,
-          ),
-          child: Column(
-            children: [
-              const Icon(
-                Icons.menu_book_outlined,
-                size: 36,
-                color: AppColors.textMuted,
-              ),
-              const SizedBox(height: AppConstants.spacingSm),
-              Text(
-                'No topic analytics available',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
