@@ -38,6 +38,14 @@
           }
         },
         {
+          "client_id": "1096787298947-s183il3nfh3709s6uehh3kpigd27esp8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.arshina.powerdrive_learning",
+            "certificate_hash": "9d648170b09d848ff3514f37ed64ec12a85eaaf8"
+          }
+        },
+        {
           "client_id": "1096787298947-o84vriapv2soord5o0u9q4121a6aj8c2.apps.googleusercontent.com",
           "client_type": 3
         }
