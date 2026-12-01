@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../l10n/l10n_extension.dart';
 import '../../domain/driving_class.dart';
 
 /// Class selection filter pills and active category header.
@@ -19,6 +20,7 @@ class ClassSelectorTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -40,7 +42,7 @@ class ClassSelectorTabs extends StatelessWidget {
                     size: 16,
                     color: isSelected ? AppColors.primary : AppColors.textSecondary,
                   ),
-                  label: Text('Class ${drivingClass.code}'),
+                  label: Text(l10n.learningClassLabel(drivingClass.code)),
                   selected: isSelected,
                   selectedColor: AppColors.primarySubtle,
                   backgroundColor: AppColors.surface,
@@ -114,8 +116,8 @@ class ClassSelectorTabs extends StatelessWidget {
                     ),
                     Text(
                       selectedClassCode.toUpperCase() == 'GW'
-                          ? 'Austrian General Driving Knowledge (Grundwissen)'
-                          : 'Austrian Class B Passenger Car Theory',
+                          ? l10n.learningClassGwDesc
+                          : l10n.learningClassBDesc,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
                         fontSize: 11,
