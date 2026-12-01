@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../l10n/l10n_extension.dart';
 
 /// Reusable tip banner displayed at the bottom of the dashboard.
 class TipBanner extends StatelessWidget {
@@ -44,9 +45,9 @@ class TipBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'STUDY TIP',
+                  context.l10n.dashboardTipLabel,
                   style: AppTextStyles.labelSmall.copyWith(
-                    color: Color(0xFFB45309),
+                    color: const Color(0xFFB45309),
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
                   ),
