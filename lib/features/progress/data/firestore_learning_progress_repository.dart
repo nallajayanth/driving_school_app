@@ -40,8 +40,23 @@ class FirestoreLearningProgressRepository
   /// In-memory cache of resume state.
   ResumeLearningState? _cachedResumeState;
 
-  /// Cache of last viewed question IDs within this session to prevent repeated writes.
-  final Set<String> _recentlyRecordedViewIds = {};
+  /// Tracks which UID owns the in-memory caches to enforce strict user isolation.
+  String? _cachedUid;
+
+  /// Tracks whether the latest Firestore progress snapshot came from local cache.
+  bool _lastSnapshotFromCache = false;
+  bool get lastSnapshotFromCache => _lastSnapshotFromCache;
+
+  /// Short-lived debounce map (questionId -> timestamp) to coalesce duplicate
+  /// view writes within a few seconds while allowing revisits to refresh lastViewedAt.
+  final Map<String, DateTime> _recentlyRecordedViewTimes = {};
+
+  void _ensureUserCache(String uid) {
+    if (_cachedUid != uid) {
+      clearCache();
+      _cachedUid = uid;
+    }
+  }
 
   String _requireCurrentUid() {
     final user = _auth.currentUser;
@@ -50,6 +65,7 @@ class FirestoreLearningProgressRepository
         'Authentication required: no active Firebase user found.',
       );
     }
+    _ensureUserCache(user.uid);
     return user.uid;
   }
 
@@ -79,8 +95,9 @@ class FirestoreLearningProgressRepository
     final uid = _requireCurrentUid();
 
     return _progressCol(uid)
-        .snapshots()
+        .snapshots(includeMetadataChanges: true)
         .map<Map<String, StudentQuestionProgress>>((snapshot) {
+          _lastSnapshotFromCache = snapshot.metadata.isFromCache;
           final map = <String, StudentQuestionProgress>{};
           for (final doc in snapshot.docs) {
             final data = doc.data();
@@ -128,11 +145,14 @@ class FirestoreLearningProgressRepository
   }) async {
     final uid = _requireCurrentUid();
 
-    // Debounce duplicate writes during same view session
-    if (_recentlyRecordedViewIds.contains(questionId)) {
+    // Coalesce burst duplicate writes within 5 seconds, but allow revisits to update lastViewedAt.
+    final now = DateTime.now();
+    final lastWrite = _recentlyRecordedViewTimes[questionId];
+    if (lastWrite != null &&
+        now.difference(lastWrite) < const Duration(seconds: 5)) {
       return;
     }
-    _recentlyRecordedViewIds.add(questionId);
+    _recentlyRecordedViewTimes[questionId] = now;
 
     final docRef = _progressCol(uid).doc(questionId);
     final existing = _cachedProgress[questionId];
@@ -277,6 +297,8 @@ class FirestoreLearningProgressRepository
       'studyStatus': newStatus.toValue(),
       if (questionNumber != null || existing?.questionNumber != null)
         'questionNumber': questionNumber ?? existing?.questionNumber,
+      if (existing == null)
+        'firstViewedAt': firestore.FieldValue.serverTimestamp(),
       'lastViewedAt': firestore.FieldValue.serverTimestamp(),
       'updatedAt': firestore.FieldValue.serverTimestamp(),
     }, firestore.SetOptions(merge: true));
@@ -494,8 +516,14 @@ class FirestoreLearningProgressRepository
 
     final sortedList = progressMap.values.toList()
       ..sort((a, b) {
-        final aTime = a.lastViewedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bTime = b.lastViewedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final aTime = a.updatedAt ??
+            a.lastViewedAt ??
+            a.firstViewedAt ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = b.updatedAt ??
+            b.lastViewedAt ??
+            b.firstViewedAt ??
+            DateTime.fromMillisecondsSinceEpoch(0);
         return bTime.compareTo(aTime);
       });
 
@@ -529,6 +557,8 @@ class FirestoreLearningProgressRepository
     _cachedProgress.clear();
     _cachedBookmarks.clear();
     _cachedResumeState = null;
-    _recentlyRecordedViewIds.clear();
+    _cachedUid = null;
+    _lastSnapshotFromCache = false;
+    _recentlyRecordedViewTimes.clear();
   }
 }
