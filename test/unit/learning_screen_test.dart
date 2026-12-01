@@ -1,9 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:driving_school_mobile_app/app/app.dart';
+import 'package:driving_school_mobile_app/features/localization/presentation/language_providers.dart';
 
 void main() {
+  setUp(() {
+    LanguagePreferenceNotifier.resetCacheForTesting();
+    SharedPreferences.setMockInitialValues({
+      'powerdrive_user_preferred_language': 'EN',
+    });
+  });
+
   Future<void> settleApp(WidgetTester tester) async {
     // Advance frames boundedly so FutureProviders resolve without infinite animation loop
     for (int i = 0; i < 5; i++) {
