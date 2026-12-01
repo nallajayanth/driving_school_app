@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../../learning/domain/driving_class.dart';
 import '../../learning/domain/question.dart';
 import '../../learning/presentation/learning_providers.dart';
+import '../../progress/presentation/progress_providers.dart';
 import '../data/backend_exam_repository.dart';
 import '../data/exam_repository.dart';
 import '../data/mock_exam_repository.dart';
@@ -22,7 +25,7 @@ final mockExamRepositoryProvider = Provider<MockExamRepository>((ref) {
 /// Provider exposing the backend exam repository instance.
 final backendExamRepositoryProvider = Provider<BackendExamRepository>((ref) {
   final client = ref.watch(apiClientProvider);
-  final learningRepo = ref.watch(backendLearningRepositoryProvider);
+  final learningRepo = ref.watch(learningRepositoryProvider);
   return BackendExamRepository(
     apiClient: client,
     learningRepository: learningRepo,
@@ -57,15 +60,49 @@ final eligibleExamClassesProvider = FutureProvider<List<DrivingClass>>((
 });
 
 /// FutureProvider querying preliminary exam attempts history.
+/// Scoped by [currentUserProvider] + [isDemoModeProvider], with per-user offline cache fallback.
 final examHistoryProvider = FutureProvider<List<ExamAttempt>>((ref) async {
+  final isDemo = ref.watch(isDemoModeProvider);
+  final uid = ref.watch(currentUserProvider.select((u) => u.asData?.value?.id));
   final repo = ref.watch(examRepositoryProvider);
-  return repo.getExamHistory();
+  final practiceRepo = ref.watch(practiceActivityRepositoryProvider);
+
+  if (repo is! BackendExamRepository) {
+    ref.read(isExamHistoryOfflineProvider.notifier).setOffline(false);
+    return repo.getExamHistory();
+  }
+
+  if (!isDemo && (uid == null || uid.isEmpty)) {
+    ref.read(isExamHistoryOfflineProvider.notifier).setOffline(false);
+    return const [];
+  }
+
+  try {
+    final attempts = await repo.getExamHistory();
+    ref.read(isExamHistoryOfflineProvider.notifier).setOffline(false);
+    if (uid != null && uid.isNotEmpty) {
+      await practiceRepo.cacheExamHistory(uid, attempts);
+    }
+    return attempts;
+  } on ApiException catch (e) {
+    if (e.isNetworkError && uid != null && uid.isNotEmpty) {
+      ref.read(isExamHistoryOfflineProvider.notifier).setOffline(true);
+      return practiceRepo.getCachedExamHistory(uid);
+    }
+    rethrow;
+  }
 });
 
 /// FutureProvider querying the total number of taken preliminary exams.
 final totalExamsCountProvider = FutureProvider<int>((ref) async {
+  final isDemo = ref.watch(isDemoModeProvider);
+  final uid = ref.watch(currentUserProvider.select((u) => u.asData?.value?.id));
   final repo = ref.watch(examRepositoryProvider);
-  return repo.getTotalExamsCount();
+  if (repo is BackendExamRepository && !isDemo && (uid == null || uid.isEmpty)) {
+    return 0;
+  }
+  final attempts = await ref.watch(examHistoryProvider.future);
+  return attempts.length;
 });
 
 /// Provider for the mock assessment scoring service.
@@ -142,6 +179,8 @@ final preliminarySelectionProvider =
 
 /// State of an active examination session.
 class ExamSessionState {
+  static const int defaultExamDurationSeconds = 30 * 60;
+
   const ExamSessionState({
     this.questions = const [],
     this.currentIndex = 0,
@@ -152,6 +191,8 @@ class ExamSessionState {
     this.activeSubmissionId,
     this.completedAttempt,
     this.errorMessage,
+    this.remainingSeconds = defaultExamDurationSeconds,
+    this.timedOut = false,
   });
 
   final List<Question> questions;
@@ -170,6 +211,8 @@ class ExamSessionState {
 
   final ExamAttempt? completedAttempt;
   final String? errorMessage;
+  final int remainingSeconds;
+  final bool timedOut;
 
   /// Backward-compatible view returning a `Map<String, String>` of selected answers.
   Map<String, String> get selectedAnswers => selectedOptionSets.map(
@@ -210,6 +253,8 @@ class ExamSessionState {
     String? activeSubmissionId,
     ExamAttempt? completedAttempt,
     String? errorMessage,
+    int? remainingSeconds,
+    bool? timedOut,
   }) {
     Map<String, Set<String>>? resolvedSets = selectedOptionSets;
     if (resolvedSets == null && selectedAnswers != null) {
@@ -226,23 +271,67 @@ class ExamSessionState {
       activeSubmissionId: activeSubmissionId ?? this.activeSubmissionId,
       completedAttempt: completedAttempt ?? this.completedAttempt,
       errorMessage: errorMessage ?? this.errorMessage,
+      remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      timedOut: timedOut ?? this.timedOut,
     );
   }
 }
 
-/// Notifier managing active examination session flow.
+/// Notifier managing active examination session flow and the 30-minute exam timer.
 class ExamSessionNotifier extends Notifier<ExamSessionState> {
+  Timer? _countdownTimer;
+
   @override
   ExamSessionState build() {
+    ref.onDispose(_cancelTimer);
     return const ExamSessionState();
   }
 
-  /// Initializes a new examination session with the chosen driving classes.
-  Future<void> startSession(List<String> selectedClasses) async {
+  void _cancelTimer() {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+  }
+
+  void _startTimer() {
+    _cancelTimer();
+    if (state.remainingSeconds <= 0) return;
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _onTick();
+    });
+  }
+
+  void _onTick() {
+    if (state.isSubmitting || state.isFinished || state.questions.isEmpty) {
+      _cancelTimer();
+      return;
+    }
+
+    if (state.remainingSeconds <= 1) {
+      _cancelTimer();
+      state = state.copyWith(remainingSeconds: 0, timedOut: true);
+      unawaited(submitExam(autoSubmitted: true));
+      return;
+    }
+
+    state = state.copyWith(remainingSeconds: state.remainingSeconds - 1);
+  }
+
+  /// Initializes a new timed examination session with the chosen driving classes.
+  Future<void> startSession(
+    List<String> selectedClasses, {
+    Duration examDuration = const Duration(minutes: 30),
+  }) async {
+    _cancelTimer();
+    final totalSeconds = examDuration.inSeconds > 0
+        ? examDuration.inSeconds
+        : ExamSessionState.defaultExamDurationSeconds;
+
     state = ExamSessionState(
       isLoading: true,
       selectedClasses: selectedClasses,
       activeSubmissionId: null,
+      remainingSeconds: totalSeconds,
+      timedOut: false,
     );
 
     try {
@@ -258,7 +347,13 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
         selectedClasses: selectedClasses,
         isLoading: false,
         activeSubmissionId: null,
+        remainingSeconds: totalSeconds,
+        timedOut: false,
       );
+
+      if (questions.isNotEmpty) {
+        _startTimer();
+      }
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -344,10 +439,15 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
   /// - Repeated taps during active submission return immediately without creating duplicate attempts.
   /// - A single unique submissionId is generated per exam attempt and reused across retries.
   /// - Logged-out users are prevented from submitting live exams.
-  Future<ExamAttempt?> submitExam() async {
+  Future<ExamAttempt?> submitExam({
+    String examMode = 'practice',
+    bool autoSubmitted = false,
+  }) async {
     // Prevent concurrent repeated button taps or submitting empty exams
     if (state.isSubmitting || state.questions.isEmpty) return null;
     if (state.isFinished) return state.completedAttempt;
+
+    _cancelTimer();
 
     final repo = ref.read(examRepositoryProvider);
 
@@ -365,15 +465,24 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
 
     // Reuse existing submissionId if retrying, or generate a fresh unique one
     final submissionId = state.activeSubmissionId ?? _generateSubmissionId();
+    final effectiveAutoSubmitted = autoSubmitted || state.timedOut;
 
     state = state.copyWith(
       isSubmitting: true,
       activeSubmissionId: submissionId,
       errorMessage: null,
+      timedOut: effectiveAutoSubmitted,
     );
 
     try {
       ExamAttempt attempt;
+
+      // Include every question in the exam session (unanswered -> empty set)
+      // so backend scoring covers all 40/80 questions and records every mistake.
+      final Map<String, Set<String>> completeAnswers = {
+        for (final q in state.questions)
+          q.id: state.selectedOptionSets[q.id] ?? const <String>{},
+      };
 
       if (repo is BackendExamRepository) {
         // Authenticated live mode: submit to backend evaluation engine
@@ -384,42 +493,55 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
         if (state.selectedClasses.length <= 1) {
           attempt = await repo.submitExamAnswers(
             moduleCode: primaryModule,
-            answers: state.selectedOptionSets,
+            answers: completeAnswers,
             submissionId: submissionId,
+            examMode: examMode,
           );
         } else {
           // Multi-module session: submit for each module with module-specific suffix
           int totalQuestions = 0;
           int totalScored = 0;
+          int totalCorrect = 0;
+          int totalMaxPoints = 0;
           bool allPassed = true;
+          bool hasRequiresReview = false;
+          int totalUnresolved = 0;
+          final allResponses = <ExamQuestionOutcome>[];
 
           for (final code in state.selectedClasses) {
-            final moduleQuestions = state.questions
+            final moduleQuestionIds = state.questions
                 .where((q) => q.drivingClassId.toUpperCase() == code.toUpperCase())
                 .map((q) => q.id)
                 .toSet();
 
-            final moduleAnswers = <String, Set<String>>{};
-            for (final entry in state.selectedOptionSets.entries) {
-              if (moduleQuestions.contains(entry.key)) {
-                moduleAnswers[entry.key] = entry.value;
-              }
-            }
+            final moduleAnswers = <String, Set<String>>{
+              for (final qId in moduleQuestionIds)
+                qId: completeAnswers[qId] ?? const <String>{},
+            };
 
             if (moduleAnswers.isNotEmpty) {
               final moduleAttempt = await repo.submitExamAnswers(
                 moduleCode: code,
                 answers: moduleAnswers,
                 submissionId: '${submissionId}_$code',
+                examMode: examMode,
               );
               totalQuestions += moduleAttempt.totalQuestions;
               totalScored += moduleAttempt.pointsScored;
+              totalCorrect += moduleAttempt.correctQuestions ?? 0;
+              totalMaxPoints +=
+                  moduleAttempt.maxPoints ?? moduleAttempt.totalQuestions;
+              allResponses.addAll(moduleAttempt.questionResponses);
+              if (moduleAttempt.requiresReview) {
+                hasRequiresReview = true;
+                totalUnresolved += moduleAttempt.unresolvedQuestions;
+              }
               if (!moduleAttempt.isPassed) allPassed = false;
             }
           }
 
-          final pct = totalQuestions > 0
-              ? (totalScored / totalQuestions) * 100.0
+          final pct = totalMaxPoints > 0
+              ? (totalScored / totalMaxPoints) * 100.0
               : 0.0;
 
           attempt = ExamAttempt(
@@ -430,7 +552,15 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
             pointsScored: totalScored,
             scorePercentage: pct,
             isPassed: allPassed,
-            statusLabel: allPassed ? 'Passed' : 'Failed',
+            statusLabel: hasRequiresReview
+                ? 'Pending Review'
+                : (allPassed ? 'Passed' : 'Failed'),
+            requiresReview: hasRequiresReview,
+            unresolvedQuestions: totalUnresolved,
+            correctQuestions: totalCorrect,
+            maxPoints: totalMaxPoints,
+            questionResponses: allResponses,
+            autoSubmitted: effectiveAutoSubmitted,
           );
         }
       } else {
@@ -438,13 +568,26 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
         final assessmentService = ref.read(mockAssessmentServiceProvider);
         attempt = assessmentService.evaluateMockExam(
           questions: state.questions,
-          selectedAnswers: state.selectedOptionSets,
+          selectedAnswers: completeAnswers,
           selectedClasses: state.selectedClasses,
+          autoSubmitted: effectiveAutoSubmitted,
         );
         await repo.saveExamAttempt(attempt);
       }
 
-      // Invalidate history providers to refresh audit records
+      if (effectiveAutoSubmitted && !attempt.autoSubmitted) {
+        attempt = attempt.copyWith(autoSubmitted: true);
+      }
+
+      // Persist newly submitted live attempt in user-scoped offline cache immediately
+      final uid = ref.read(currentUserProvider).asData?.value?.id;
+      if (repo is BackendExamRepository && uid != null && uid.isNotEmpty) {
+        await ref
+            .read(practiceActivityRepositoryProvider)
+            .upsertCachedExamAttempt(uid, attempt);
+      }
+
+      // Invalidate history providers to refresh audit records & learning summary
       ref.invalidate(examHistoryProvider);
       ref.invalidate(totalExamsCountProvider);
 
@@ -452,9 +595,24 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
 
       return attempt;
     } catch (e) {
+      String message;
+      if (e is ApiException) {
+        if (e.isUnprocessable) {
+          message = e.message;
+        } else if (e.isUnauthorized) {
+          message = 'Authentication required or session expired. Please sign in again.';
+        } else if (e.isNetworkError) {
+          message = 'Network error: Could not reach the examination server. Please check your internet connection.';
+        } else {
+          message = e.message;
+        }
+      } else {
+        message = 'Failed to submit examination: $e';
+      }
+
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Failed to submit examination: $e',
+        errorMessage: message,
       );
       return null;
     }
@@ -462,6 +620,7 @@ class ExamSessionNotifier extends Notifier<ExamSessionState> {
 
   /// Resets the current exam session.
   void resetSession() {
+    _cancelTimer();
     state = const ExamSessionState();
   }
 
