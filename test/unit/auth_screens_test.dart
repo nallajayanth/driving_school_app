@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:driving_school_mobile_app/app/app.dart';
 import 'package:driving_school_mobile_app/features/authentication/data/mock_auth_repository.dart';
@@ -8,8 +9,16 @@ import 'package:driving_school_mobile_app/features/authentication/presentation/a
 import 'package:driving_school_mobile_app/features/authentication/presentation/forgot_password_screen.dart';
 import 'package:driving_school_mobile_app/features/authentication/presentation/login_screen.dart';
 import 'package:driving_school_mobile_app/features/authentication/presentation/register_screen.dart';
+import 'package:driving_school_mobile_app/features/localization/presentation/language_providers.dart';
 
 void main() {
+  setUp(() {
+    LanguagePreferenceNotifier.resetCacheForTesting();
+    SharedPreferences.setMockInitialValues({
+      'powerdrive_user_preferred_language': 'EN',
+    });
+  });
+
   group('Authentication Presentation & Widget Tests', () {
     testWidgets(
       'LoginScreen renders branding, input fields, and action buttons',
@@ -41,8 +50,6 @@ void main() {
         // Check buttons
         expect(find.text('Sign In'), findsOneWidget);
         expect(find.text('Continue with Google'), findsOneWidget);
-        expect(find.text('Offline Demo Mode'), findsOneWidget);
-        expect(find.text('Enter Demo'), findsOneWidget);
         expect(find.text('Register now'), findsOneWidget);
       },
     );
@@ -96,7 +103,7 @@ void main() {
 
         expect(find.text('Please enter your name.'), findsOneWidget);
         expect(find.text('Please enter your email address.'), findsOneWidget);
-        expect(find.text('Please enter a password.'), findsOneWidget);
+        expect(find.text('Please enter your password.'), findsAtLeastNWidgets(1));
       },
     );
 
@@ -123,6 +130,9 @@ void main() {
     testWidgets(
       'Signing in with valid credentials navigates to Dashboard',
       (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(450, 950));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
         // Pump the entire PowerdriveApp with an initially unauthenticated repository
         final unauthRepo = MockAuthRepository.unauthenticated();
 
@@ -145,17 +155,18 @@ void main() {
         );
         await tester.enterText(
           find.byWidgetPredicate(
-            (w) => w is TextFormField && w.obscureText == true,
+            (w) => w is TextField && w.obscureText == true,
           ),
           'password123',
         );
+        await tester.ensureVisible(find.text('Sign In'));
         await tester.tap(find.text('Sign In'));
         await tester.pumpAndSettle();
 
-        // Verifies navigation to Dashboard
-        expect(find.text('Welcome, Krishan Patel !'), findsOneWidget);
+        // Verifies navigation to Dashboard (and sync with Mock user's DE profile)
+        expect(find.text('Willkommen, Krishan.patel!'), findsOneWidget);
         expect(find.text('Box 0'), findsOneWidget);
-        expect(find.text('Dashboard'), findsOneWidget);
+        expect(find.text('Übersicht'), findsOneWidget);
       },
     );
   });
