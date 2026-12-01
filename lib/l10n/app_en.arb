@@ -1,0 +1,689 @@
+{
+  "@@locale": "en",
+  "appTitle": "Powerdrive Learning",
+  "appShortTitle": "Powerdrive",
+  "appTagline": "Austrian Driver Training Platform",
+
+  "navDashboard": "Dashboard",
+  "navLearning": "Learning",
+  "navPreCheck": "Pre-Check",
+  "navProgress": "Progress",
+
+  "backTooltip": "Back",
+  "switchLanguageTooltip": "Switch language",
+  "myProfileTooltip": "My profile",
+  "aboutPowerdriveTooltip": "About Powerdrive",
+  "editProfileTooltip": "Edit profile",
+  "bookmarkQuestionTooltip": "Bookmark question",
+  "removeBookmarkTooltip": "Remove bookmark",
+  "exitExamTooltip": "Exit exam",
+  "closeResultTooltip": "Close result",
+  "clearFilterTooltip": "Clear topic filter",
+  "togglePasswordVisibilityTooltip": "Toggle password visibility",
+
+  "commonRetry": "Retry",
+  "commonCancel": "Cancel",
+  "commonOk": "OK",
+  "commonClose": "Close",
+  "commonReset": "Reset",
+  "commonPrevious": "Previous",
+  "commonNext": "Next",
+  "commonFinish": "Finish",
+  "commonResume": "Resume",
+  "commonStudent": "Student",
+  "commonNotSet": "Not set",
+  "commonQuestionsUnit": "{count, plural, =1{question} other{questions}}",
+  "@commonQuestionsUnit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "commonPointsCount": "{count} Points",
+  "@commonPointsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+
+  "authLoginWelcome": "Welcome back",
+  "authLoginSubtitle": "Sign in to continue your Austrian driving theory training",
+  "authEmailLabel": "Email Address",
+  "authEmailHint": "name@example.com",
+  "authEmailRequired": "Please enter your email address.",
+  "authEmailInvalid": "Please enter a valid email address.",
+  "authPasswordLabel": "Password",
+  "authForgotPassword": "Forgot password?",
+  "authPasswordRequired": "Please enter your password.",
+  "authSignIn": "Sign In",
+  "authOrDivider": "OR",
+  "authContinueWithGoogle": "Continue with Google",
+  "authNoAccount": "Don't have an account?",
+  "authRegisterNow": "Register now",
+  "authExploreDemoMode": "Explore Demo Mode (Offline)",
+
+  "authRegisterTitle": "Create an account",
+  "authRegisterSubtitle": "Start preparing for your Austrian driving licence exam",
+  "authFullNameLabel": "Full Name",
+  "authFullNameHint": "e.g. Max Mustermann",
+  "authNameRequired": "Please enter your name.",
+  "authPasswordMinLabel": "Password (min. 6 characters)",
+  "authPasswordMinError": "Password must be at least 6 characters.",
+  "authConfirmPasswordLabel": "Confirm Password",
+  "authPasswordsMismatch": "Passwords do not match.",
+  "authCreateAccount": "Create Account",
+  "authAlreadyHaveAccount": "Already have an account?",
+  "authSignInLink": "Sign in",
+
+  "authForgotTitle": "Reset your password",
+  "authForgotSubtitle": "Enter your registered email address and we will send you a password reset link.",
+  "authResetEmailSentTitle": "Password Reset Email Sent",
+  "authResetEmailSentBody": "Please check your inbox at {email} and follow the instructions to reset your password.",
+  "@authResetEmailSentBody": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "authBackToSignIn": "Back to Sign In",
+  "authSendResetLink": "Send Reset Link",
+
+  "authErrInvalidCredentials": "Invalid email or password. Please check your credentials.",
+  "authErrEmailInUse": "An account already exists for this email address.",
+  "authErrWeakPassword": "The password is too weak. Please use at least 6 characters.",
+  "authErrUserDisabled": "This user account has been disabled. Please contact support.",
+  "authErrNetwork": "Network connection error. Please check your internet connection.",
+  "authErrGoogleCancelled": "Google sign-in was cancelled.",
+  "authErrGoogleConfig": "Google sign-in configuration error. Please verify app signing configuration.",
+  "authErrGeneric": "An unexpected authentication error occurred. Please try again.",
+
+  "dashboardLiveBanner": "Official Austrian Platform · Active",
+  "dashboardDemoBanner": "Development Mode · Local Mock Data",
+  "dashboardWelcomeUser": "Welcome, {userName}!",
+  "@dashboardWelcomeUser": {
+    "placeholders": {
+      "userName": { "type": "String" }
+    }
+  },
+  "dashboardRoleCandidate": "Theory Candidate",
+  "dashboardIntroText": "It's great to have you here! Choose how you would like to continue:",
+  "dashboardContinueLearning": "Continue Learning",
+  "dashboardResumeQuestion": "Resume Question #{number} ({module})",
+  "@dashboardResumeQuestion": {
+    "placeholders": {
+      "number": { "type": "int" },
+      "module": { "type": "String" }
+    }
+  },
+  "dashboardActionPracticeTitle": "Practice exam questions",
+  "dashboardActionPracticeSubtitle": "Study Official GW & Class B theory modules",
+  "dashboardActionPreCheckTitle": "Start preliminary check",
+  "dashboardActionPreCheckSubtitle": "Timed 30-minute exam with instant results",
+  "dashboardActionStatsTitle": "Preliminary audit statistics",
+  "dashboardActionStatsSubtitle": "Review past attempts, scores & readiness",
+  "dashboardProgressTitle": "Your learning progress",
+  "dashboardProgressViewDetails": "View full analytics",
+  "dashboardBox0Title": "Box 0",
+  "dashboardBox0Label": "New or not correct",
+  "dashboardSubject1Title": "Subject 1",
+  "dashboardSubject1Label": "1x correct",
+  "dashboardSubject2Title": "Subject 2",
+  "dashboardSubject2Label": "Correct twice in a row",
+  "dashboardSubject3Title": "Subject 3",
+  "dashboardSubject3Label": "Ready for the exam",
+  "dashboardTipLabel": "STUDY TIP",
+  "dashboardTipText": "Tip: You can switch to the pre-test at any time to test your progress!",
+  "dashboardErrorLoadProgress": "Failed to load learning progress",
+
+  "learningLiveBanner": "Official Austrian Catalogue · Active",
+  "learningDemoBanner": "Development Mode · Local Mock Data",
+  "learningHeaderTitle": "Your learning units at a glance",
+  "learningQuestionNumberLabel": "Question number:",
+  "learningSearchHint": "e.g. 1278",
+  "learningCallButton": "Call",
+  "learningEnterQuestionNumberError": "Please enter a question number",
+  "learningValidNumberError": "Please enter a valid numeric number (e.g. 1278)",
+  "learningQuestionNotFound": "Question #{number} was not found in the catalog.",
+  "@learningQuestionNotFound": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "learningFailedToLoadClasses": "Failed to load classes: {error}",
+  "@learningFailedToLoadClasses": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "learningClassLabel": "Class {code}",
+  "@learningClassLabel": {
+    "placeholders": {
+      "code": { "type": "String" }
+    }
+  },
+  "learningClassGwDesc": "Austrian General Driving Knowledge (Grundwissen)",
+  "learningClassBDesc": "Austrian Class B Passenger Car Theory",
+  "learningContinueBannerQuestion": "Question #{number} ({module})",
+  "@learningContinueBannerQuestion": {
+    "placeholders": {
+      "number": { "type": "int" },
+      "module": { "type": "String" }
+    }
+  },
+  "learningTabQuestions": "Questions ({count})",
+  "@learningTabQuestions": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "learningTabTopics": "Topics ({count})",
+  "@learningTabTopics": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "learningTabBookmarks": "Bookmarks ({count})",
+  "@learningTabBookmarks": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "learningNoUnitsAvailable": "No learning units available for this class",
+  "learningFailedLoadBookmarks": "Failed to load bookmarks",
+  "learningNoBookmarksTitle": "No bookmarked questions yet",
+  "learningNoBookmarksSubtitle": "Tap the bookmark icon on any question in GW or Category B to save it for quick review.",
+  "learningBookmarkedQuestionsHeader": "Bookmarked Questions ({count})",
+  "@learningBookmarkedQuestionsHeader": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "learningAcrossClasses": "Across GW & Category B",
+  "learningFilteredByTopic": "Filtered by topic: {topic}",
+  "@learningFilteredByTopic": {
+    "placeholders": {
+      "topic": { "type": "String" }
+    }
+  },
+  "learningCategoryQuestionsHeader": "Category {code} Questions",
+  "@learningCategoryQuestionsHeader": {
+    "placeholders": {
+      "code": { "type": "String" }
+    }
+  },
+  "learningQuestionsCountBadge": "{count} questions",
+  "@learningQuestionsCountBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "learningNoQuestionsFilter": "No questions match the current filter",
+  "learningPaginationLabel": "Page {page} of {totalPages} ({start}–{end} of {total})",
+  "@learningPaginationLabel": {
+    "placeholders": {
+      "page": { "type": "int" },
+      "totalPages": { "type": "int" },
+      "start": { "type": "int" },
+      "end": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "learningMultiBadge": "Multi",
+  "learningSingleBadge": "Single",
+  "learningStatusReviewed": "Reviewed",
+  "learningStatusInProgress": "In Progress",
+  "learningStatusViewed": "Viewed",
+  "learningFailedLoadQuestions": "Failed to load catalog questions",
+  "learningFailedLoadUnits": "Failed to load learning units",
+  "learningExamReadyBadge": "{ready} / {total} Exam-ready",
+  "@learningExamReadyBadge": {
+    "placeholders": {
+      "ready": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "learningPhaseStartUp": "Start-up phase",
+
+  "questionTitle": "Question #{number}",
+  "@questionTitle": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "questionNotFoundTitle": "Question #{number} not found",
+  "@questionNotFoundTitle": {
+    "placeholders": {
+      "number": { "type": "int" }
+    }
+  },
+  "questionNotFoundSubtitle": "Please verify the question number or select another topic in the catalog.",
+  "questionErrorLoading": "Error loading question",
+  "questionMultipleChoice": "Multiple Choice",
+  "questionSingleChoice": "Single Choice",
+  "questionReviewedBadge": "Reviewed ✓",
+  "questionMarkAsReviewed": "Mark as reviewed",
+  "questionTopicLabel": "Topic {id}: {topic}",
+  "@questionTopicLabel": {
+    "placeholders": {
+      "id": { "type": "int" },
+      "topic": { "type": "String" }
+    }
+  },
+  "questionTranslatingOnDevice": "Translating question...",
+  "questionAiTranslationBadge": "AI Translation",
+  "questionShowTranslationEn": "Show Translation (EN)",
+  "questionShowOriginalDe": "Show Original (DE)",
+  "questionEnglishUnavailableWarning": "English translation unavailable for this question · Showing original German",
+  "questionImageUnavailable": "Image illustration unavailable",
+  "questionSelectAllCorrect": "Select all correct options:",
+  "questionSelectSingleCorrect": "Select the correct option:",
+  "questionSelectedCount": "{count} selected",
+  "@questionSelectedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "questionUnknownModeNotice": "Notice: Question selection mode is unverified. Options cannot be selected.",
+  "questionCorrectAnswerLabel": "Correct answer",
+  "questionIncorrectSelectionLabel": "Your selection (incorrect)",
+  "questionResultCorrectTitle": "Correct! Well done.",
+  "questionResultIncorrectTitle": "Incorrect answer",
+  "questionMultipleHint": "Review the green highlighted options. In Austria, all correct options must be selected with no incorrect choices.",
+  "questionSingleHint": "Review the correct option highlighted in green above.",
+  "questionTryAgain": "Try Again",
+  "questionChecking": "Checking...",
+  "questionCheckAnswer": "Check Answer",
+  "questionResetSelections": "Reset selections",
+  "questionPracticeNotice": "Notice: Question answering, answer selection, and interactive practice are enabled. Answer verification checks options against the official answer keys, and your study progress is saved automatically.",
+  "questionErrUnauthorized": "Authentication required or session expired. Please sign in again.",
+  "questionErrKeyNotFound": "Verification is temporarily unavailable for this question.",
+  "questionErrNetwork": "Cannot connect to server. Please check your internet connection.",
+  "questionErrVerification": "Could not verify answer. Please check your internet connection.",
+
+  "preCheckOfficialBadge": "OFFICIAL POWERDRIVE EXAM",
+  "preCheckTitle": "Start preliminary check",
+  "preCheckSubtitle": "Choose one or more examination classes to begin your preliminary driving theory test.",
+  "preCheckAvailableClasses": "Available Driving Classes",
+  "preCheckUnableLoadClasses": "Unable to load examination classes",
+  "preCheckClassItemTitle": "{code} — {count} questions",
+  "@preCheckClassItemTitle": {
+    "placeholders": {
+      "code": { "type": "String" },
+      "count": { "type": "int" }
+    }
+  },
+  "preCheckClassGwDesc": "Grundwissen (General Knowledge - 1,041 Questions)",
+  "preCheckClassBDesc": "Klasse B (Passenger Car - 374 Questions)",
+  "preCheckTotalQuestions": "Total: {count} questions including bonus questions",
+  "@preCheckTotalQuestions": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "preCheckSelectAtLeastOne": "Select at least one class above",
+  "preCheckSelectedClasses": "Selected: {classes}",
+  "@preCheckSelectedClasses": {
+    "placeholders": {
+      "classes": { "type": "String" }
+    }
+  },
+  "preCheckBonusNote": "Note: Official combined GW + B examination rules apply automatically when multiple classes are selected.",
+
+  "examSessionTitle": "Preliminary Examination",
+  "examExitDialogTitle": "Exit Examination?",
+  "examExitDialogMessage": "Your current answers in this examination session will not be saved.",
+  "examContinueButton": "Continue Exam",
+  "examExitButton": "Exit",
+  "examFinishDialogTitle": "Finish Examination",
+  "examFinishDialogUnanswered": "You have answered {answered} of {total} questions.\n\n{unanswered} questions remain unanswered. Are you sure you want to finish and submit your exam?",
+  "@examFinishDialogUnanswered": {
+    "placeholders": {
+      "answered": { "type": "int" },
+      "total": { "type": "int" },
+      "unanswered": { "type": "int" }
+    }
+  },
+  "examFinishDialogAllAnswered": "You have answered all {total} questions. Are you ready to submit your assessment?",
+  "@examFinishDialogAllAnswered": {
+    "placeholders": {
+      "total": { "type": "int" }
+    }
+  },
+  "examReviewQuestionsButton": "Review Questions",
+  "examFinishAndSubmitButton": "Finish & Submit",
+  "examSubmissionFailed": "Submission failed. Please check your connection and try again.",
+  "examNoQuestionsAvailable": "No examination questions available for the selected classes.",
+  "examReturnButton": "Return",
+  "examGoBackButton": "Go Back",
+  "examDemoBanner": "Preliminary Examination · Timed Assessment",
+  "examTimeExpiredSubmitting": "Time is up! Submitting your examination...",
+  "examAutoSubmittedBadge": "Automatically submitted when the 30-minute timer ended",
+  "examCounter": "Question {current} of {total}",
+  "@examCounter": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "examSelectAllCorrectAnswers": "Select all correct answers:",
+  "examSelectSingleCorrectAnswer": "Select the correct answer:",
+  "examDiagramTitle": "Driving Theory Situation",
+  "examDiagramSubtitle": "Road traffic situation in Austria (Class {code})",
+  "@examDiagramSubtitle": {
+    "placeholders": {
+      "code": { "type": "String" }
+    }
+  },
+  "examAuthRequiredError": "You must be signed in to submit an examination.",
+  "examNetworkError": "Network error: Could not reach the examination server. Please check your internet connection.",
+
+  "examResultTitle": "Exam Assessment Result",
+  "examResultCompletedHeadline": "Preliminary Check Completed!",
+  "examResultSummarySubtitle": "Here is your examination assessment summary.",
+  "examResultDisclaimer": "ASSESSMENT NOTICE: Practice mode follows official Austrian difficulty point rules. Official exam approval remains subject to licensed authority testing.",
+  "examResultScoreLabel": "ASSESSMENT SCORE",
+  "examResultPendingReview": "PENDING REVIEW",
+  "examResultStatusPending": "Pending Review (Ungraded)",
+  "examResultStatusPassed": "Passed",
+  "examResultStatusFailed": "Failed",
+  "examResultCorrect": "Correct",
+  "examResultPoints": "Points",
+  "examResultTotalQuestions": "Total Questions",
+  "examResultClasses": "Classes",
+  "examResultReturnDashboard": "Return to Dashboard",
+  "examResultViewHistory": "View Exam History",
+  "examResultStartAnother": "Start Another Preliminary Check",
+  "examMistakesSectionTitle": "Review Mistakes ({count})",
+  "@examMistakesSectionTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "examMistakesSubtitle": "Review incorrect or unanswered questions below and tap to inspect the correct answer.",
+  "examNoMistakesTitle": "Perfect score — no mistakes!",
+  "examNoMistakesSubtitle": "You answered every question in this preliminary examination correctly.",
+  "examOutcomeIncorrectBadge": "Incorrect",
+  "examOutcomeUnansweredBadge": "Unanswered",
+  "examYourAnswerLabel": "Your answer",
+  "examNoOptionSelected": "No answer selected",
+  "examCheckCorrectAnswer": "Show Correct Answer",
+  "examCorrectAnswerHeading": "Correct answer",
+  "examLoadingCorrectAnswer": "Loading answer...",
+  "examCorrectAnswerUnavailable": "Could not load the answer right now. Please check your connection.",
+  "examOpenQuestionDetail": "Open Question",
+
+  "examHistoryTitle": "Your preliminary exams",
+  "examHistoryFailedLoad": "Failed to load exam history: {error}",
+  "@examHistoryFailedLoad": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "examHistoryLiveBadge": "VERIFIED EXAM HISTORY · SYNCED",
+  "examHistoryMockBadge": "AUDIT STATISTICS · HISTORICAL ATTEMPTS (DEMO)",
+  "examHistoryHeader": "Preliminary Audits",
+  "examHistoryTotalTaken": "Total examinations taken: {count}",
+  "@examHistoryTotalTaken": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "examHistoryStartNew": "Start new preliminary check",
+  "examHistoryTrendTitle": "Performance Trend",
+  "examHistoryScoreProgression": "Score Progression (%)",
+  "examHistoryTarget": "Target: 80%",
+  "examHistorySectionTitle": "Examination History",
+  "examHistoryPointsOf": "{scored} points of {total}",
+  "@examHistoryPointsOf": {
+    "placeholders": {
+      "scored": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "examHistoryEmptyTitle": "No preliminary exams taken yet",
+  "examHistoryEmptySubtitle": "Complete a preliminary check to record your progress and track performance trends.",
+  "examHistoryTakeFirst": "Take First Preliminary Check",
+
+  "progressLiveBadge": "LIVE AUSTRIAN LEARNING ACTIVITY · SYNCED",
+  "progressOfflineCachedBadge": "OFFLINE MODE · SHOWING CACHED DATA (MAY BE OUTDATED)",
+  "progressDemoBadge": "DEVELOPMENT PREVIEW · DEMO MODE",
+  "progressTitle": "Learning progress",
+  "progressLiveSubtitle": "Real-time overview of your question study progress, verified answer accuracy, topic completion, and exam results.",
+  "progressDemoSubtitle": "Track your overall learning statistics, Leitner box distribution, and individual topic progress.",
+  "progressFailedLoad": "Failed to load learning progress",
+  "progressFailedDemoLoad": "Failed to load learning analytics",
+  "progressMetricAttempted": "ATTEMPTED",
+  "progressMetricAttemptedSub": "Questions Answered",
+  "progressMetricViewed": "VIEWED",
+  "progressMetricViewedSub": "Questions Opened",
+  "progressMetricReviewed": "REVIEWED",
+  "progressMetricReviewedSub": "Marked Reviewed",
+  "progressMetricInProgress": "IN PROGRESS",
+  "progressMetricInProgressSub": "Options Selected",
+  "progressMetricAvailable": "AVAILABLE",
+  "progressMetricAvailableSub": "Total Questions",
+
+  "progressAccuracyCardTitle": "Verified Answer Accuracy",
+  "progressAccuracyNoGraded": "No graded practice or exam answers recorded yet",
+  "progressCorrectLabel": "Correct",
+  "progressIncorrectLabel": "Incorrect",
+  "progressAccuracyLabel": "Accuracy",
+  "progressStreakLabel": "Study Streak",
+  "progressStreakDays": "{days, plural, =0{0 days} =1{1 day} other{{days} days}}",
+  "@progressStreakDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+
+  "progressModuleBreakdownTitle": "Progress by Category",
+  "progressCategoryGw": "General Knowledge",
+  "progressCategoryB": "Passenger Car",
+  "progressBookmarksLabel": "Bookmarked Questions",
+  "progressBookmarksSaved": "{count} saved",
+  "@progressBookmarksSaved": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+
+  "progressTopicsCompletionTitle": "Topic-wise Progress",
+  "progressCompletedTopicsSummary": "{completed} of {total} topics completed",
+  "@progressCompletedTopicsSummary": {
+    "placeholders": {
+      "completed": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "progressTopicCompletedBadge": "Completed",
+  "progressNoTopicsLive": "Topic breakdown will appear once catalog questions are loaded.",
+
+  "progressLatestExamTitle": "Latest Examination Result",
+  "progressExamSummaryCount": "{count, plural, =0{No exams taken yet} =1{1 examination taken} other{{count} examinations taken}}",
+  "@progressExamSummaryCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "progressViewAllExams": "All Exam History",
+  "progressNoExamsYet": "No preliminary exams recorded yet. Take a preliminary check to track exam scores.",
+
+  "progressRecentActivityTitle": "Recent Practice Activity",
+  "progressEmptyRecentTitle": "No recent practice activity",
+  "progressEmptyRecentSubtitle": "Questions you open or check in the Learning tab will appear here.",
+  "progressStatusCorrectBadge": "Correct",
+  "progressStatusIncorrectBadge": "Incorrect",
+
+  "progressDemoOverallStats": "Overall Learning Statistics",
+  "progressDemoQuestionsStudied": "STUDIED",
+  "progressDemoQuestionsAnswered": "Questions answered",
+  "progressDemoLevel": "LEVEL",
+  "progressDemoMilestoneRank": "Milestone rank",
+  "progressDemoReadyToBegin": "Ready to begin? Practice questions in the Learning tab to build up your knowledge rank.",
+  "progressDemoPerTopic": "Progress per topic",
+  "progressDemoNoTopicAnalytics": "No topic analytics available",
+  "progressChartTitle": "Distribution by subject level",
+  "progressChartSubtitle": "Leitner distribution across study boxes (Fach 0 – 3)",
+  "progressChartFootnote": "Note: Distribution percentages reflect current demo telemetry.",
+  "progressFach0Desc": "New / not correct",
+  "progressFach1Desc": "1x correct",
+  "progressFach2Desc": "2x in a row",
+  "progressFach3Desc": "Ready for exam",
+  "progressTopicAnswered": "Answered: {answered} / {total}",
+  "@progressTopicAnswered": {
+    "placeholders": {
+      "answered": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "progressTopicExamReady": "Exam ready: {count}",
+  "@progressTopicExamReady": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+
+  "profileTitle": "My Profile",
+  "profileDemoModeBadge": "Offline Demo Mode",
+  "profileCloudSyncedBadge": "Active · Synced",
+  "profileStatsTitle": "Learning Statistics (Verified)",
+  "profileStatsSubtitle": "Your recorded learning progress and preliminary exam results.",
+  "profileMetricViewed": "Viewed",
+  "profileMetricReviewed": "Reviewed",
+  "profileMetricBookmarked": "Bookmarked",
+  "profileMetricPreExams": "Preliminary Exams",
+  "profileMetricOfQuestions": "of {total} questions",
+  "@profileMetricOfQuestions": {
+    "placeholders": {
+      "total": { "type": "int" }
+    }
+  },
+  "profileMetricGwBBreakdown": "GW: {gw} | B: {b}",
+  "@profileMetricGwBBreakdown": {
+    "placeholders": {
+      "gw": { "type": "int" },
+      "b": { "type": "int" }
+    }
+  },
+  "profileMetricSavedReview": "Saved for review",
+  "profileMetricBestScore": "Best: {percent}%",
+  "@profileMetricBestScore": {
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  },
+  "profileMetricNoExams": "No exam taken yet",
+  "profileSettingsSectionTitle": "Settings & Options",
+  "profileActionEditTitle": "Edit Profile",
+  "profileActionEditSubtitle": "Update display name and account info",
+  "profileActionLangTitle": "Exam Language",
+  "profileActionSettingsTitle": "App Settings",
+  "profileActionSettingsSubtitle": "Language, app info, and legal",
+  "profileActionHelpTitle": "Help & Driving School Support",
+  "profileActionHelpSubtitle": "Exam rules and support",
+  "profileActionAboutTitle": "About Powerdrive",
+  "profileActionAboutSubtitle": "Version 1.0.0 (BMK Syllabus)",
+  "profileActionPrivacyTitle": "Privacy Policy",
+  "profileActionPrivacySubtitle": "GDPR and data protection at Powerdrive",
+  "profileActionTermsTitle": "Terms of Service",
+  "profileActionTermsSubtitle": "Legal conditions for learners",
+  "profileLogoutButton": "Log out",
+  "profileLogoutDialogTitle": "Log out",
+  "profileLogoutDialogMessage": "Are you sure you want to log out of your Powerdrive account?",
+
+  "editProfileTitle": "Edit Profile",
+  "editProfileSectionTitle": "Update Account Details",
+  "editProfileNameHint": "e.g. Max Mustermann",
+  "editProfileNameRequired": "Please enter your name.",
+  "editProfileNameTooShort": "Name must be at least 2 characters long.",
+  "editProfileNameTooLong": "Name must not exceed 50 characters.",
+  "editProfileEmailHelper": "Email is your fixed sign-in identity and cannot be changed here.",
+  "editProfileSyncNotice": "Changes are saved automatically to your Powerdrive profile.",
+  "editProfileSaveButton": "Save Changes",
+  "editProfileSuccess": "Profile updated successfully.",
+  "editProfileError": "Error updating profile: {error}",
+  "@editProfileError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+
+  "settingsTitle": "App Settings",
+  "settingsSectionLanguage": "Language & Localization",
+  "settingsSectionAppInfo": "App Information",
+  "settingsDiagVersionLabel": "App Version",
+  "settingsDiagVersionValue": "1.0.0",
+  "settingsDiagCurriculumLabel": "Driving Syllabus",
+  "settingsDiagCurriculumValue": "Austria BMK (Classes GW & B)",
+  "settingsSectionInfoLegal": "Information & Legal",
+  "settingsTermsShort": "Terms of Service",
+
+  "languageScreenTitle": "Language / Sprache",
+  "languageSelectTitle": "Select Exam Language",
+  "languageSelectSubtitle": "Choose your preferred language for practice questions and the user interface.",
+  "languageGermanTitle": "Deutsch",
+  "languageGermanBadge": "Complete (100%)",
+  "languageGermanSubtitle": "Official Austrian driving license syllabus (BMK)",
+  "languageEnglishTitle": "English",
+  "languageEnglishBadge": "Verified + On-Device AI",
+  "languageEnglishSubtitle": "Verified English (GW 1 & 2) + On-device AI translation for remaining questions",
+  "languageNoticeTitle": "Important Syllabus Notice",
+  "languageNoticeBody": "The official Austrian BMK question catalogue is authored in German. Verified English translations are provided for GW Topics 1 & 2, and remaining German-only questions are translated automatically on your device with an option to view the original German text anytime.",
+  "languageConfirmButton": "Confirm Selection",
+  "languageChangedSnackbar": "Language set to {language}.",
+  "@languageChangedSnackbar": {
+    "placeholders": {
+      "language": { "type": "String" }
+    }
+  },
+
+  "helpTitle": "Help & Support",
+  "helpDeskTitle": "Powerdrive Support Desk",
+  "helpDeskSubtitle": "Official Driving School & Technical Support",
+  "helpContactEmailLabel": "Support Email",
+  "helpContactDeveloperLabel": "Developer",
+  "helpContactResponseLabel": "Response Time",
+  "helpContactResponseValue": "24 to 48 business hours",
+  "helpExamRulesTitle": "Driving Exam Rules in Austria",
+  "helpExamRulesHeader": "Official PC Exam Structure",
+  "helpExamRulesBody": "• Passing threshold: At least 80% of total points per module.\n• Time limit: Maximum 30 to 45 minutes per exam section.\n• Multiple-Choice: Up to 4 answers per question, 1 to 4 can be correct.\n• Core & Supplementary Questions: Incorrect core questions exclude follow-up questions.",
+  "helpLinkPrivacy": "Privacy Policy",
+  "helpLinkTerms": "Terms of Service",
+
+  "aboutTitle": "About Powerdrive",
+  "aboutSubtitle": "Official Austrian Driving License Exam Preparation",
+  "aboutVersionBadge": "Version 1.0.0",
+  "aboutSyllabusTitle": "Official Exam Syllabus",
+  "aboutSyllabusBody": "The question catalogue is based on guidelines from the Austrian Federal Ministry for Climate Action, Environment, Energy, Mobility, Innovation and Technology (BMK) for license classes Grundwissen (GW) and Passenger Cars (B).",
+  "aboutPublisherTitle": "Publisher & Development",
+  "aboutCompanyLabel": "Company",
+  "aboutContactLabel": "Contact",
+  "aboutLinkPrivacy": "Privacy",
+  "aboutLinkTerms": "Terms",
+  "aboutLinkSupport": "Support",
+
+  "legalPrivacyTitle": "Privacy Policy",
+  "legalTermsTitle": "Terms of Service",
+  "legalPrivacyHeader": "Privacy at Powerdrive",
+  "legalTermsHeader": "General Terms and Conditions",
+  "legalUpdatedDate": "Effective: November 24, 2026 · Arshina IoT Solutions",
+  "legalPrivacySec1Title": "1. Controller and Scope",
+  "legalPrivacySec1Body": "This Privacy Policy applies to the mobile application \"Powerdrive Learning\", operated by Arshina IoT Solutions.\n\nWe process personal data strictly in accordance with statutory regulations (GDPR, DSG, TKG).",
+  "legalPrivacySec2Title": "2. Collected Data & Purposes",
+  "legalPrivacySec2Body": "• Account & Sign-In:\nYour email address and sign-in credentials are used solely for secure account authentication.\n\n• Learning Progress & Exam Results:\nYour practiced questions, bookmarks, and preliminary exam results are saved to track your study progress across sessions.\n\n• No Ad Trackers:\nPowerdrive Learning contains zero third-party advertising trackers and never sells your data.",
+  "legalPrivacySec3Title": "3. Infrastructure & Security",
+  "legalPrivacySec3Body": "All communication between the app and our servers is encrypted using modern TLS/HTTPS security standards.",
+  "legalPrivacySec4Title": "4. Your Rights (GDPR)",
+  "legalPrivacySec4Body": "You have the right to access, rectification, erasure, restriction of processing, and data portability. To delete your account or data, contact info@arishnaiotsolutions.com.",
+  "legalPrivacySec5Title": "5. Data Protection Contact",
+  "legalPrivacySec5Body": "Arshina IoT Solutions\nSupport Email: info@arishnaiotsolutions.com\nResponse Time: Within 24 to 48 business hours.",
+
+  "legalTermsSec1Title": "1. Scope & Subject Matter",
+  "legalTermsSec1Body": "These Terms of Service govern the use of \"Powerdrive Learning\". The app supports theoretical preparation for the official Austrian driving license examination (Classes GW and B).",
+  "legalTermsSec2Title": "2. Usage Rights & Copyright",
+  "legalTermsSec2Body": "The official question catalogue and exam questions are subject to specifications of the Austrian Federal Ministry (BMK). All software components, UI designs, and media assets are protected by copyright.",
+  "legalTermsSec3Title": "3. User Account & Obligations",
+  "legalTermsSec3Body": "Users must keep login credentials confidential and must not grant unauthorized third-party access. Each account is intended for one individual learner.",
+  "legalTermsSec4Title": "4. Disclaimer for Exam Outcomes",
+  "legalTermsSec4Body": "Powerdrive Learning offers a structured learning and preliminary examination system. Passing practice exercises or preliminary checks in the app does not guarantee passing the official computer examination at the competent authority.",
+  "legalTermsSec5Title": "5. Changes & Contact",
+  "legalTermsSec5Body": "Arshina IoT Solutions reserves the right to update these terms as needed. Inquiries may be directed to info@arishnaiotsolutions.com."
+}
