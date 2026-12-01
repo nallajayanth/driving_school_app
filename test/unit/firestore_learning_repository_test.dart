@@ -27,21 +27,23 @@ void main() {
     });
 
     test(
-      'Query filter specification adheres to active English catalogue requirements',
+      'Query filter specification adheres to active catalogue requirements without obsolete language filter',
       () {
         final filtersGw = FirestoreQueryStrategy.buildQuestionsFilter(
           drivingClassId: 'GW',
         );
         expect(filtersGw['moduleCode'], 'GW');
         expect(filtersGw['isActive'], true);
-        expect(filtersGw['languageCode'], 'en');
+        expect(filtersGw.containsKey('languageCode'), isFalse);
 
         final filtersB = FirestoreQueryStrategy.buildQuestionsFilter(
           drivingClassId: 'B',
+          topicId: 52,
         );
         expect(filtersB['moduleCode'], 'B');
         expect(filtersB['isActive'], true);
-        expect(filtersB['languageCode'], 'en');
+        expect(filtersB['topicId'], 52);
+        expect(filtersB.containsKey('languageCode'), isFalse);
       },
     );
 
