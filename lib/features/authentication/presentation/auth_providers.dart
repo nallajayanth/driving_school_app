@@ -85,10 +85,12 @@ class AuthNotifier extends AsyncNotifier<User?> {
     try {
       ref.read(learningProgressRepositoryProvider).clearCache();
     } catch (_) {}
-    ref.invalidate(studentProgressMapProvider);
-    ref.invalidate(bookmarksListProvider);
-    ref.invalidate(resumeLearningStateProvider);
-    ref.invalidate(studentLearningSummaryProvider);
+    // Downstream user-scoped providers (studentProgressMapProvider,
+    // bookmarksListProvider, resumeLearningStateProvider,
+    // practiceActivityMapProvider, examHistoryProvider, and
+    // studentLearningSummaryProvider) watch currentUserProvider and
+    // isDemoModeProvider directly, so Riverpod rebuilds and isolates them
+    // automatically on user/mode change without circular invalidation.
   }
 
   /// Authenticates using email and password.
@@ -154,6 +156,16 @@ class AuthNotifier extends AsyncNotifier<User?> {
     final current = state.asData?.value;
     if (current != null) {
       state = AsyncData(current.copyWith(preferredLanguage: languageCode));
+    }
+  }
+
+  /// Updates learner display name across session and persistence.
+  Future<void> updateDisplayName(String name) async {
+    final repo = ref.read(authRepositoryProvider);
+    await repo.updateDisplayName(name);
+    final current = state.asData?.value;
+    if (current != null) {
+      state = AsyncData(current.copyWith(name: name.trim()));
     }
   }
 
