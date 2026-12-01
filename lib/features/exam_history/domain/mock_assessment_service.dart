@@ -22,8 +22,10 @@ class MockAssessmentService {
     required dynamic
     selectedAnswers, // Map<String, Set<String>> or Map<String, String>
     required List<String> selectedClasses,
+    bool autoSubmitted = false,
   }) {
     int pointsScored = 0;
+    final List<ExamQuestionOutcome> questionResponses = [];
 
     for (final question in questions) {
       final rawAnswer = selectedAnswers is Map
@@ -36,6 +38,7 @@ class MockAssessmentService {
         _ => const <String>{},
       };
 
+      bool isQuestionCorrect = false;
       if (chosenIds.isNotEmpty) {
         final correctOptionIds = question.options
             .where((opt) => opt.isCorrect == true)
@@ -47,9 +50,20 @@ class MockAssessmentService {
           if (chosenIds.length == correctOptionIds.length &&
               chosenIds.containsAll(correctOptionIds)) {
             pointsScored++;
+            isQuestionCorrect = true;
           }
         }
       }
+
+      questionResponses.add(
+        ExamQuestionOutcome(
+          questionId: question.id,
+          selectedOptionIds: chosenIds.toList(),
+          isCorrect: isQuestionCorrect,
+          awardedPoints: isQuestionCorrect ? 1 : 0,
+          maxPoints: 1,
+        ),
+      );
     }
 
     final totalQuestions = questions.length;
@@ -72,6 +86,10 @@ class MockAssessmentService {
       scorePercentage: scorePercentage,
       isPassed: isPassed,
       statusLabel: statusLabel,
+      correctQuestions: pointsScored,
+      maxPoints: totalQuestions,
+      questionResponses: questionResponses,
+      autoSubmitted: autoSubmitted,
     );
   }
 }
