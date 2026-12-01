@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/about/presentation/about_screen.dart';
 import '../../features/authentication/presentation/auth_providers.dart';
 import '../../features/authentication/presentation/forgot_password_screen.dart';
 import '../../features/authentication/presentation/login_screen.dart';
@@ -12,11 +13,17 @@ import '../../features/exam_history/presentation/exam_history_screen.dart';
 import '../../features/learning/domain/question.dart';
 import '../../features/learning/presentation/learning_screen.dart';
 import '../../features/learning/presentation/question_detail_screen.dart';
+import '../../features/legal/presentation/legal_document_screen.dart';
+import '../../features/localization/presentation/language_selection_screen.dart';
 import '../../features/navigation/presentation/main_scaffold_shell.dart';
 import '../../features/preliminary_check/presentation/exam_result_screen.dart';
 import '../../features/preliminary_check/presentation/exam_session_screen.dart';
 import '../../features/preliminary_check/presentation/preliminary_check_screen.dart';
+import '../../features/profile/presentation/edit_profile_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/progress/presentation/progress_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/support/presentation/help_support_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'root',
@@ -62,9 +69,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/login' ||
           location == '/register' ||
           location == '/forgot-password';
+      final isPublicRoute =
+          isAuthRoute ||
+          location.startsWith('/legal/') ||
+          location == '/about' ||
+          location == '/help';
 
       // Unauthenticated users attempting to access protected screens
-      if (!isAuth && !isAuthRoute) {
+      if (!isAuth && !isPublicRoute) {
         return '/login';
       }
 
@@ -191,6 +203,58 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             initialQuestion: question,
           );
         },
+      ),
+      GoRoute(
+        path: '/profile',
+        name: 'profile',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        name: 'profile-edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        name: 'settings',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/settings/language',
+        name: 'settings-language',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const LanguageSelectionScreen(),
+      ),
+      GoRoute(
+        path: '/help',
+        name: 'help',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const HelpSupportScreen(),
+      ),
+      GoRoute(
+        path: '/about',
+        name: 'about',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const AboutScreen(),
+      ),
+      GoRoute(
+        path: '/legal/privacy',
+        name: 'legal-privacy',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const LegalDocumentScreen(
+          documentType: LegalDocumentType.privacy,
+        ),
+      ),
+      GoRoute(
+        path: '/legal/terms',
+        name: 'legal-terms',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const LegalDocumentScreen(
+          documentType: LegalDocumentType.terms,
+        ),
       ),
     ],
   );
