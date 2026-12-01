@@ -31,6 +31,9 @@ abstract class AuthRepository {
   /// Updates the preferred language for the current session.
   Future<void> updateLanguage(String languageCode);
 
+  /// Updates the display name for the current authenticated user profile.
+  Future<void> updateDisplayName(String name);
+
   /// Terminates the current session according to the backend session-revocation policy.
   Future<void> logout();
 }
