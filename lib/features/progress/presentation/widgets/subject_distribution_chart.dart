@@ -5,6 +5,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../l10n/l10n_extension.dart';
 import '../../domain/learning_progress.dart';
 
 /// Interactive chart displaying the distribution of questions across subject levels (Fach 0 to Fach 3).
@@ -15,6 +16,7 @@ class SubjectDistributionChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -29,12 +31,12 @@ class SubjectDistributionChart extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Distribution by subject level',
+                      l10n.progressChartTitle,
                       style: AppTextStyles.h3,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Leitner distribution across study boxes (Fach 0 – 3)',
+                      l10n.progressChartSubtitle,
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -146,7 +148,7 @@ class SubjectDistributionChart extends StatelessWidget {
 
           // Development notice footnote
           Text(
-            'Note: Distribution percentages reflect current mock telemetry. Official Leitner transition formulas require backend API confirmation.',
+            l10n.progressChartFootnote,
             style: AppTextStyles.caption.copyWith(
               color: AppColors.textMuted,
               fontStyle: FontStyle.italic,
@@ -172,39 +174,44 @@ class SubjectDistributionChart extends StatelessWidget {
   }
 
   Widget _buildLegendRow(BuildContext context) {
+    final l10n = context.l10n;
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 280;
 
         final item0 = _buildLegendItem(
           label: 'Fach 0',
-          subLabel: 'New / not correct',
+          subLabel: l10n.progressFach0Desc,
           value: '${progress.fach0Value.toStringAsFixed(0)}%',
-          count: '${progress.box0QuestionsCount} questions',
+          count:
+              '${progress.box0QuestionsCount} ${l10n.commonQuestionsUnit(progress.box0QuestionsCount)}',
           color: AppColors.box0,
         );
 
         final item1 = _buildLegendItem(
           label: 'Fach 1',
-          subLabel: '1x correct',
+          subLabel: l10n.progressFach1Desc,
           value: '${progress.fach1Value.toStringAsFixed(0)}%',
-          count: '${progress.subject1QuestionsCount} questions',
+          count:
+              '${progress.subject1QuestionsCount} ${l10n.commonQuestionsUnit(progress.subject1QuestionsCount)}',
           color: AppColors.box1,
         );
 
         final item2 = _buildLegendItem(
           label: 'Fach 2',
-          subLabel: '2x in a row',
+          subLabel: l10n.progressFach2Desc,
           value: '${progress.fach2Value.toStringAsFixed(0)}%',
-          count: '${progress.subject2QuestionsCount} questions',
+          count:
+              '${progress.subject2QuestionsCount} ${l10n.commonQuestionsUnit(progress.subject2QuestionsCount)}',
           color: AppColors.box2,
         );
 
         final item3 = _buildLegendItem(
           label: 'Fach 3',
-          subLabel: 'Ready for exam',
+          subLabel: l10n.progressFach3Desc,
           value: '${progress.fach3Value.toStringAsFixed(0)}%',
-          count: '${progress.subject3QuestionsCount} questions',
+          count:
+              '${progress.subject3QuestionsCount} ${l10n.commonQuestionsUnit(progress.subject3QuestionsCount)}',
           color: AppColors.box3,
         );
 
