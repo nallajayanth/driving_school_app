@@ -4,6 +4,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../l10n/l10n_extension.dart';
 import '../../domain/learning_progress.dart';
 
 /// Card presenting learning metrics and exam readiness for an individual topic.
@@ -104,7 +105,10 @@ class TopicProgressCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  'Answered: ${topic.answeredQuestions} / ${topic.totalQuestions}',
+                  context.l10n.progressTopicAnswered(
+                    topic.answeredQuestions,
+                    topic.totalQuestions,
+                  ),
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.textSecondary,
                     fontWeight: FontWeight.w500,
@@ -115,7 +119,7 @@ class TopicProgressCard extends StatelessWidget {
               ),
               const SizedBox(width: AppConstants.spacingSm),
               Text(
-                'Exam ready: ${topic.examReadyQuestions}',
+                context.l10n.progressTopicExamReady(topic.examReadyQuestions),
                 style: AppTextStyles.caption.copyWith(
                   color: topic.examReadyQuestions > 0
                       ? AppColors.success
