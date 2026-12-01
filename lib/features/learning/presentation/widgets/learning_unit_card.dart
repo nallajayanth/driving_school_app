@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../l10n/l10n_extension.dart';
 import '../../domain/learning_unit.dart';
 
 /// Topic / Learning Unit Card matching the reference Powerdrive Learning design.
@@ -131,7 +132,10 @@ class LearningUnitCard extends StatelessWidget {
                                 border: Border.all(color: AppColors.border),
                               ),
                               child: Text(
-                                '${unit.examReadyCount} / ${unit.totalQuestions} Exam-ready',
+                                context.l10n.learningExamReadyBadge(
+                                  unit.examReadyCount,
+                                  unit.totalQuestions,
+                                ),
                                 style: AppTextStyles.label.copyWith(
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.textSecondary,
@@ -189,12 +193,16 @@ class LearningUnitCard extends StatelessWidget {
           ],
         );
 
+        final l10n = context.l10n;
+        final phaseText = unit.phaseLabel == 'Start-up phase'
+            ? l10n.learningPhaseStartUp
+            : unit.phaseLabel;
         final phase = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
               child: Text(
-                '${unit.readinessPercentage.toInt()}% · ${unit.phaseLabel} ',
+                '${unit.readinessPercentage.toInt()}% · $phaseText ',
                 style: AppTextStyles.label.copyWith(
                   color: unit.readinessPercentage > 0
                       ? AppColors.primary
