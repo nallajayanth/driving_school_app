@@ -496,42 +496,7 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
                       ),
                     ),
                     const Spacer(),
-                    if (translationBundle != null) ...[
-                      if (localizedQuestion.isMachineTranslated) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                              color: const Color(0xFFF59E0B),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.auto_awesome,
-                                size: 10,
-                                color: Color(0xFFD97706),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                l10n.questionAiTranslationBadge,
-                                style: AppTextStyles.caption.copyWith(
-                                  color: const Color(0xFF92400E),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
+                    if (translationBundle != null)
                       InkWell(
                         onTap: () {
                           ref
@@ -565,7 +530,6 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
                           ),
                         ),
                       ),
-                    ],
                   ],
                 ),
                 const SizedBox(height: AppConstants.spacingXs),
