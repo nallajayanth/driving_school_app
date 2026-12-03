@@ -122,18 +122,20 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(
           horizontal: AppConstants.spacingBase,
-          vertical: AppConstants.spacingBase,
+          vertical: 10,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Dev / Mock / Live Status Banner
-            _buildCatalogBanner(isDemoMode, isLiveBackend),
-            const SizedBox(height: AppConstants.spacingMd),
+            if (isDemoMode) ...[
+              _buildCatalogBanner(isDemoMode, isLiveBackend),
+              const SizedBox(height: 8),
+            ],
 
-            // Header and Question Search Box
+            // Compact Header and Question Search Box
             AppCard(
-              padding: const EdgeInsets.all(AppConstants.spacingBase),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              borderRadius: 14,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -143,22 +145,28 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                         borderRadius: BorderRadius.circular(6),
                         child: Image.asset(
                           'assets/images/app_logo.png',
-                          width: 22,
-                          height: 22,
+                          width: 18,
+                          height: 18,
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Text('📘', style: TextStyle(fontSize: 20)),
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Text('📘', style: TextStyle(fontSize: 16)),
                         ),
                       ),
-                      const SizedBox(width: AppConstants.spacingSm),
+                      const SizedBox(width: 7),
                       Expanded(
                         child: Text(
                           context.l10n.learningHeaderTitle,
-                          style: AppTextStyles.h2,
+                          style: AppTextStyles.h3.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppConstants.spacingBase),
+                  const SizedBox(height: 6),
 
                   // Question search bar
                   QuestionSearchBar(
@@ -168,7 +176,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppConstants.spacingLg),
+            const SizedBox(height: 10),
 
             // Class selector tabs (GW, B)
             classesAsync.when(
@@ -178,7 +186,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                 onClassSelected: (code) {
                   setState(() {
                     _selectedTopicFilter = null;
-                          _currentPage = 1;
+                    _currentPage = 1;
                   });
                   ref
                       .read(selectedLearningClassProvider.notifier)
@@ -186,19 +194,19 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                 },
               ),
               loading: () => const SizedBox(
-                height: 48,
+                height: 44,
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
               error: (e, _) =>
                   Text(context.l10n.learningFailedToLoadClasses(e.toString())),
             ),
-            const SizedBox(height: AppConstants.spacingMd),
+            const SizedBox(height: 10),
 
             // Resume Learning Banner (if active checkpoint exists)
             if (resumeState != null &&
                 resumeState.lastQuestionNumber != null) ...[
               _buildResumeLearningBanner(context, resumeState),
-              const SizedBox(height: AppConstants.spacingMd),
+              const SizedBox(height: 10),
             ],
 
             // View Switcher (Questions vs Topics vs Bookmarks)
@@ -209,7 +217,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
               unitCount: unitsCount,
               bookmarkCount: bookmarksCount,
             ),
-            const SizedBox(height: AppConstants.spacingMd),
+            const SizedBox(height: 10),
 
             // Active View Body
             if (effectiveView == _LearningViewMode.questions) ...[
@@ -241,29 +249,31 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
     ResumeLearningState resumeState,
   ) {
     return Container(
-      padding: const EdgeInsets.all(AppConstants.spacingSm),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: AppColors.primarySubtle,
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.play_circle_fill_rounded,
             color: AppColors.primary,
-            size: 24,
+            size: 20,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   context.l10n.dashboardContinueLearning,
-                  style: AppTextStyles.label.copyWith(
+                  style: AppTextStyles.caption.copyWith(
                     color: AppColors.primaryDark,
                     fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
                   ),
                 ),
                 Text(
@@ -273,6 +283,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                   ),
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.textSecondary,
+                    fontSize: 11,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -280,6 +291,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
               ],
             ),
           ),
+          const SizedBox(width: 8),
           ElevatedButton(
             onPressed: () {
               if (resumeState.lastQuestionNumber != null) {
@@ -292,13 +304,17 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+              ),
             ),
             child: Text(
               context.l10n.commonResume,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -1339,38 +1355,7 @@ class _LocalizedQuestionCard extends ConsumerWidget {
                       ),
                     ),
                   )
-                else if (translationBundle != null) ...[
-                  if (localized.isMachineTranslated)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFFF59E0B)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.auto_awesome,
-                            size: 10,
-                            color: Color(0xFFD97706),
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            l10n.questionAiTranslationBadge,
-                            style: AppTextStyles.caption.copyWith(
-                              color: const Color(0xFF92400E),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                else if (translationBundle != null)
                   InkWell(
                     onTap: () {
                       ref
@@ -1404,7 +1389,6 @@ class _LocalizedQuestionCard extends ConsumerWidget {
                       ),
                     ),
                   ),
-                ],
               ],
             ),
           ],
