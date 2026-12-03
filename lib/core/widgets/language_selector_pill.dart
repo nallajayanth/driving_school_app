@@ -45,38 +45,66 @@ class LanguageSelectorPill extends ConsumerWidget {
 
     return Tooltip(
       message: context.l10n.switchLanguageTooltip,
-      child: Material(
-        color: AppColors.surfaceVariant,
-        borderRadius: borderRadius,
-        child: InkWell(
-          key: const ValueKey('language_selector_pill'),
-          onTap: onTap ?? () => _openLanguageSelection(context),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: compact ? AppColors.surfaceVariant : AppColors.surface,
           borderRadius: borderRadius,
-          child: Container(
-            height: compact ? 24 : 32,
-            padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: borderRadius,
-              border: Border.all(color: AppColors.border, width: 1),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  currentLanguage.flag,
-                  style: TextStyle(fontSize: compact ? 10 : 13),
-                ),
-                SizedBox(width: compact ? 3 : 4),
-                Text(
-                  currentLanguage.code,
-                  style: AppTextStyles.label.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: compact ? 10 : 11,
+          border: Border.all(
+            color: compact
+                ? AppColors.border
+                : AppColors.primary.withValues(alpha: 0.22),
+            width: 1,
+          ),
+          boxShadow: compact
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color.fromRGBO(15, 23, 42, 0.06),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
                   ),
-                ),
-              ],
+                ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: borderRadius,
+          child: InkWell(
+            key: const ValueKey('language_selector_pill'),
+            onTap: onTap ?? () => _openLanguageSelection(context),
+            borderRadius: borderRadius,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 7 : 11,
+                vertical: compact ? 4 : 7,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    currentLanguage.flag,
+                    style: TextStyle(fontSize: compact ? 11 : 14, height: 1.1),
+                  ),
+                  SizedBox(width: compact ? 3 : 5),
+                  Text(
+                    currentLanguage.code,
+                    style: AppTextStyles.label.copyWith(
+                      color: AppColors.primaryDark,
+                      fontWeight: FontWeight.w700,
+                      fontSize: compact ? 10.5 : 12.5,
+                      height: 1.1,
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: AppColors.primary.withValues(alpha: 0.8),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
