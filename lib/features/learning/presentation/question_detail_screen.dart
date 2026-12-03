@@ -618,37 +618,6 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          if (localizedQuestion.isMachineTranslated)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: const Color(0xFFF59E0B)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.auto_awesome,
-                                    size: 11,
-                                    color: Color(0xFFD97706),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    l10n.questionAiTranslationBadge,
-                                    style: AppTextStyles.caption.copyWith(
-                                      color: const Color(0xFF92400E),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                           TextButton.icon(
                             key: const Key('toggle_translation_button'),
                             onPressed: () {
