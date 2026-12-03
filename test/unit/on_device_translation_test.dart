@@ -296,8 +296,8 @@ void main() {
       // Verify translated English question text is rendered
       expect(find.text('How will you behave here?'), findsOneWidget);
 
-      // Verify AI Translation badge is visible
-      expect(find.text('AI Translation'), findsOneWidget);
+      // Verify AI Translation badge is hidden
+      expect(find.text('AI Translation'), findsNothing);
 
       // Verify the toggle button "Show Original (DE)" is rendered
       expect(find.text('Show Original (DE)'), findsOneWidget);
