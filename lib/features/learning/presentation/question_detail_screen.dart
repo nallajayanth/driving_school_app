@@ -48,7 +48,36 @@ class QuestionDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
+  final ScrollController _scrollController = ScrollController();
+  Question? _activeQuestion;
   String? _lastRecordedQuestionId;
+  bool _navigatingForward = true;
+
+  @override
+  void didUpdateWidget(covariant QuestionDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.questionNumber != widget.questionNumber ||
+        oldWidget.questionId != widget.questionId ||
+        oldWidget.initialQuestion?.id != widget.initialQuestion?.id) {
+      _activeQuestion = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _navigateToQuestion(Question target, {required bool forward}) {
+    setState(() {
+      _navigatingForward = forward;
+      _activeQuestion = target;
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
 
   void _recordViewIfNeeded(Question question) {
     if (_lastRecordedQuestionId == question.id) return;
@@ -77,9 +106,10 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.initialQuestion != null) {
-      _recordViewIfNeeded(widget.initialQuestion!);
-      return _buildScaffold(context, widget.initialQuestion!);
+    final explicitQuestion = _activeQuestion ?? widget.initialQuestion;
+    if (explicitQuestion != null) {
+      _recordViewIfNeeded(explicitQuestion);
+      return _buildScaffold(context, explicitQuestion);
     }
 
     final questionAsync =
@@ -228,12 +258,52 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
       forceOriginal: forceOriginal,
     );
 
+    final classQuestions =
+        ref.watch(classQuestionsProvider(question.drivingClassId)).asData?.value ??
+        const <Question>[];
+    final currentIndex = classQuestions.indexWhere(
+      (q) => q.id == question.id || q.questionNumber == question.questionNumber,
+    );
+    final Question? previousQuestion =
+        currentIndex > 0 ? classQuestions[currentIndex - 1] : null;
+    final Question? nextQuestion =
+        (currentIndex >= 0 && currentIndex < classQuestions.length - 1)
+            ? classQuestions[currentIndex + 1]
+            : null;
+    final hasSideNav = previousQuestion != null || nextQuestion != null;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final sideGutter =
+        hasSideNav ? (screenWidth < 360 ? 28.0 : 34.0) : AppConstants.spacingBase;
+
     final l10n = context.l10n;
+    final normalizedSubTopic = question.subTopic?.trim();
+    final showDistinctSubTopic =
+        normalizedSubTopic != null &&
+        normalizedSubTopic.isNotEmpty &&
+        normalizedSubTopic.toLowerCase() !=
+            (question.topic ?? '').trim().toLowerCase();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          l10n.questionTitle(question.questionNumber),
-          style: AppTextStyles.h3,
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.questionTitle(question.questionNumber),
+              style: AppTextStyles.h3.copyWith(fontSize: 17),
+            ),
+            if (currentIndex >= 0 && classQuestions.isNotEmpty)
+              Text(
+                '${currentIndex + 1} / ${classQuestions.length}',
+                style: AppTextStyles.caption.copyWith(
+                  color: AppColors.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -289,6 +359,11 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                       questionNumber: question.questionNumber,
                     );
               },
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               child: Text(
                 l10n.commonReset,
                 style: AppTextStyles.labelMedium.copyWith(
@@ -299,474 +374,422 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
             ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppConstants.spacingBase),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: GestureDetector(
+        onHorizontalDragEnd: hasSideNav
+            ? (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity < -350 && nextQuestion != null) {
+                  _navigateToQuestion(nextQuestion, forward: true);
+                } else if (velocity > 350 && previousQuestion != null) {
+                  _navigateToQuestion(previousQuestion, forward: false);
+                }
+              }
+            : null,
+        child: Stack(
           children: [
-            // Metadata chips row
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                // Class chip
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final offsetBegin = Offset(_navigatingForward ? 0.06 : -0.06, 0);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: offsetBegin,
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
                   ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySubtle,
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusPill,
-                    ),
-                    border: Border.all(color: AppColors.primary),
-                  ),
-                  child: Text(
-                    l10n.learningClassLabel(question.drivingClassId),
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                );
+              },
+              child: SingleChildScrollView(
+                key: ValueKey(question.id),
+                controller: _scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  sideGutter,
+                  10,
+                  sideGutter,
+                  AppConstants.spacingXl,
                 ),
-
-                // Question canonical ID badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant,
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusPill,
-                    ),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Text(
-                    question.id,
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-
-                // Selection Mode Badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isMultiple
-                        ? AppColors.primarySubtle
-                        : (isUnknown
-                              ? AppColors.surfaceVariant
-                              : AppColors.box3Background),
-                    borderRadius: BorderRadius.circular(
-                      AppConstants.radiusPill,
-                    ),
-                    border: Border.all(
-                      color: isMultiple
-                          ? AppColors.primary
-                          : (isUnknown ? AppColors.border : AppColors.success),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isMultiple
-                            ? Icons.check_box_outlined
-                            : (isUnknown
-                                  ? Icons.help_outline
-                                  : Icons.radio_button_checked),
-                        size: 13,
-                        color: isMultiple
-                            ? AppColors.primaryDark
-                            : (isUnknown
-                                  ? AppColors.textSecondary
-                                  : AppColors.success),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isMultiple
-                            ? l10n.questionMultipleChoice
-                            : l10n.questionSingleChoice,
-                        style: AppTextStyles.label.copyWith(
-                          color: isMultiple
-                              ? AppColors.primaryDark
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Clean Top Status Row: Essential Pills + Reviewed Toggle
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _MetaPill(
+                          label: l10n.learningClassLabel(
+                            question.drivingClassId,
+                          ),
+                          backgroundColor: AppColors.primarySubtle,
+                          foregroundColor: AppColors.primaryDark,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        _MetaPill(
+                          label: isMultiple
+                              ? l10n.questionMultipleChoice
+                              : l10n.questionSingleChoice,
+                          icon: isMultiple
+                              ? Icons.check_box_outlined
+                              : (isUnknown
+                                    ? Icons.help_outline
+                                    : Icons.radio_button_checked),
+                          backgroundColor: isMultiple
+                              ? AppColors.surface
+                              : (isUnknown
+                                    ? AppColors.surfaceVariant
+                                    : AppColors.box3Background),
+                          foregroundColor: isMultiple
+                              ? AppColors.textSecondary
                               : (isUnknown
                                     ? AppColors.textSecondary
                                     : AppColors.success),
-                          fontWeight: FontWeight.w600,
+                          borderColor: AppColors.border,
                         ),
+                        if (question.points != null && question.points! > 0)
+                          _MetaPill(
+                            label: l10n.commonPointsCount(question.points!),
+                            backgroundColor: AppColors.primarySubtle,
+                            foregroundColor: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+
+                        // Mark as Reviewed Interactive Chip
+                        InkWell(
+                          onTap: () {
+                            ref
+                                .read(learningProgressRepositoryProvider)
+                                .markQuestionReviewed(
+                                  questionId: question.id,
+                                  moduleCode: question.drivingClassId,
+                                  reviewed: !isReviewed,
+                                  topic: question.topic,
+                                  questionNumber: question.questionNumber,
+                                );
+                          },
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.radiusPill,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isReviewed
+                                  ? AppColors.box3Background
+                                  : AppColors.surface,
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusPill,
+                              ),
+                              border: Border.all(
+                                color: isReviewed
+                                    ? AppColors.success
+                                    : AppColors.border,
+                                width: isReviewed ? 1.2 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isReviewed
+                                      ? Icons.check_circle_rounded
+                                      : Icons.check_circle_outline_rounded,
+                                  size: 13,
+                                  color: isReviewed
+                                      ? AppColors.success
+                                      : AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  isReviewed
+                                      ? l10n.questionReviewedBadge
+                                      : l10n.questionMarkAsReviewed,
+                                  style: AppTextStyles.caption.copyWith(
+                                    fontSize: 11,
+                                    color: isReviewed
+                                        ? AppColors.success
+                                        : AppColors.textSecondary,
+                                    fontWeight: isReviewed
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // Subtle Topic Breadcrumb Line (deduplicated)
+                    if ((question.topic != null &&
+                            question.topic!.isNotEmpty) ||
+                        showDistinctSubTopic ||
+                        (question.classification != null &&
+                            question.classification!.isNotEmpty)) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (question.topic != null &&
+                              question.topic!.isNotEmpty)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.folder_outlined,
+                                  size: 13,
+                                  color: AppColors.textMuted,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  question.topicId != null
+                                      ? l10n.questionTopicLabel(
+                                          question.topicId!,
+                                          question.topic!,
+                                        )
+                                      : _formatTopicTitle(question.topic!),
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (showDistinctSubTopic)
+                            _MetaPill(
+                              label: normalizedSubTopic,
+                              backgroundColor: AppColors.surfaceVariant,
+                              foregroundColor: AppColors.textSecondary,
+                            ),
+                          if (question.classification != null &&
+                              question.classification!.isNotEmpty)
+                            _MetaPill(
+                              label: question.classification!,
+                              backgroundColor: AppColors.surfaceVariant,
+                              foregroundColor: AppColors.textSecondary,
+                            ),
+                        ],
                       ),
                     ],
-                  ),
-                ),
 
-                // Mark as Reviewed Interactive Chip
-                InkWell(
-                  onTap: () {
-                    ref
-                        .read(learningProgressRepositoryProvider)
-                        .markQuestionReviewed(
-                          questionId: question.id,
-                          moduleCode: question.drivingClassId,
-                          reviewed: !isReviewed,
-                          topic: question.topic,
-                          questionNumber: question.questionNumber,
-                        );
-                  },
-                  borderRadius: BorderRadius.circular(AppConstants.radiusPill),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isReviewed
-                          ? AppColors.box3Background
-                          : AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusPill,
-                      ),
-                      border: Border.all(
-                        color: isReviewed
-                            ? AppColors.success
-                            : AppColors.border,
-                        width: isReviewed ? 1.2 : 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isReviewed
-                              ? Icons.check_circle_rounded
-                              : Icons.check_circle_outline_rounded,
-                          size: 14,
-                          color: isReviewed
-                              ? AppColors.success
-                              : AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          isReviewed
-                              ? l10n.questionReviewedBadge
-                              : l10n.questionMarkAsReviewed,
-                          style: AppTextStyles.label.copyWith(
-                            color: isReviewed
-                                ? AppColors.success
-                                : AppColors.textSecondary,
-                            fontWeight: isReviewed
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                    const SizedBox(height: 10),
 
-            // Topic and metadata row
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                if (question.topic != null && question.topic!.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.folder_open_rounded,
-                          size: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          question.topicId != null
-                              ? l10n.questionTopicLabel(
-                                  question.topicId!,
-                                  question.topic!,
-                                )
-                              : _formatTopicTitle(question.topic!),
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (question.subTopic != null && question.subTopic!.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                    ),
-                    child: Text(
-                      question.subTopic!,
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                if (question.classification != null &&
-                    question.classification!.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                    ),
-                    child: Text(
-                      question.classification!,
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                if (question.points != null && question.points! > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySubtle,
-                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                    ),
-                    child: Text(
-                      l10n.commonPointsCount(question.points!),
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.primaryDark,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-
-            const SizedBox(height: AppConstants.spacingMd),
-
-            // Question Statement Card (Bilingual Support)
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // On-Device Translation Status / Toggle Bar
-                  if (translationAsync.isLoading) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: Icon(
-                              Icons.sync_rounded,
-                              size: 14,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.questionTranslatingOnDevice,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.primary,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ] else if (translationBundle != null) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          TextButton.icon(
-                            key: const Key('toggle_translation_button'),
-                            onPressed: () {
-                              ref
-                                  .read(
-                                    questionShowOriginalMapProvider.notifier,
-                                  )
-                                  .toggle(question.id);
-                            },
-                            icon: Icon(
-                              localizedQuestion.isOriginalForced
-                                  ? Icons.translate_rounded
-                                  : Icons.description_outlined,
-                              size: 14,
-                              color: AppColors.primary,
-                            ),
-                            label: Text(
-                              localizedQuestion.isOriginalForced
-                                  ? l10n.questionShowTranslationEn
-                                  : l10n.questionShowOriginalDe,
-                              style: AppTextStyles.label.copyWith(
-                                color: AppColors.primaryDark,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 11,
-                              ),
-                            ),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              backgroundColor: AppColors.primarySubtle,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppConstants.radiusPill,
-                                ),
-                                side: const BorderSide(
-                                  color: AppColors.primary,
-                                  width: 1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  Text(
-                    localizedQuestion.questionText,
-                    style: AppTextStyles.bodyLarge.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      height: 1.45,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (localizedQuestion.secondaryText != null &&
-                      localizedQuestion.secondaryText!.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceVariant.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                      ),
-                      child: Row(
+                    // Elevated Question Statement Card
+                    AppCard(
+                      padding: const EdgeInsets.all(14),
+                      elevation: 2,
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 2,
-                            ),
-                            margin: const EdgeInsets.only(right: 6, top: 1),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: const Text(
-                              'DE',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                          if (translationAsync.isLoading) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                children: [
+                                  const SizedBox(
+                                    width: 13,
+                                    height: 13,
+                                    child: Icon(
+                                      Icons.sync_rounded,
+                                      size: 13,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.questionTranslatingOnDevice,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: AppColors.primary,
+                                        fontStyle: FontStyle.italic,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              localizedQuestion.secondaryText!,
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                color: AppColors.textSecondary,
-                                fontStyle: FontStyle.italic,
-                                fontSize: 14,
-                                height: 1.4,
+                          ] else if (translationBundle != null) ...[
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: TextButton.icon(
+                                  key: const Key('toggle_translation_button'),
+                                  onPressed: () {
+                                    ref
+                                        .read(
+                                          questionShowOriginalMapProvider
+                                              .notifier,
+                                        )
+                                        .toggle(question.id);
+                                  },
+                                  icon: Icon(
+                                    localizedQuestion.isOriginalForced
+                                        ? Icons.translate_rounded
+                                        : Icons.description_outlined,
+                                    size: 13,
+                                    color: AppColors.primary,
+                                  ),
+                                  label: Text(
+                                    localizedQuestion.isOriginalForced
+                                        ? l10n.questionShowTranslationEn
+                                        : l10n.questionShowOriginalDe,
+                                    style: AppTextStyles.label.copyWith(
+                                      color: AppColors.primaryDark,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    visualDensity: VisualDensity.compact,
+                                    backgroundColor: AppColors.primarySubtle,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppConstants.radiusPill,
+                                      ),
+                                      side: const BorderSide(
+                                        color: AppColors.primary,
+                                        width: 0.9,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
+                          ],
+                          Text(
+                            localizedQuestion.questionText,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15.5,
+                              height: 1.38,
+                              color: AppColors.primaryNavy,
+                            ),
                           ),
+                          if (localizedQuestion.secondaryText != null &&
+                              localizedQuestion.secondaryText!.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.only(left: 8),
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: AppColors.border,
+                                    width: 2.5,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 1),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primarySubtle,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      localizedQuestion.isOriginalForced
+                                          ? 'EN'
+                                          : 'DE',
+                                      style: AppTextStyles.caption.copyWith(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primaryDark,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      localizedQuestion.secondaryText!,
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: AppColors.textSecondary,
+                                        fontStyle: FontStyle.italic,
+                                        fontSize: 12.5,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          if (localizedQuestion.showEnglishUnavailableWarning) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceVariant.withValues(
+                                  alpha: 0.7,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  AppConstants.radiusSm,
+                                ),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.info_outline,
+                                    size: 14,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      localizedQuestion.warningMessage ??
+                                          QuestionLocalizationResolver
+                                              .fallbackWarningMessage,
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: AppColors.textSecondary,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          // Display media illustration from HTTPS storage
+                          if (question.mediaUrl != null &&
+                              question.mediaUrl!.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            QuestionMediaImage(
+                              mediaUrl: question.mediaUrl!,
+                              maxHeight: 195,
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                  ],
-                  if (localizedQuestion.showEnglishUnavailableWarning) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceVariant.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusSm,
-                        ),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.info_outline,
-                            size: 14,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              localizedQuestion.warningMessage ??
-                                  QuestionLocalizationResolver.fallbackWarningMessage,
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.textSecondary,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  // Display media illustration from HTTPS storage
-                  if (question.mediaUrl != null &&
-                      question.mediaUrl!.isNotEmpty) ...[
-                    const SizedBox(height: AppConstants.spacingBase),
-                    QuestionMediaImage(mediaUrl: question.mediaUrl!),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: AppConstants.spacingBase),
+                    const SizedBox(height: 12),
 
             // Options Header & Instructions
             Row(
@@ -1280,6 +1303,42 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
           ],
         ),
       ),
+    ),
+            if (previousQuestion != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: _SideNavArrowButton(
+                    key: const ValueKey('question_prev_button'),
+                    icon: Icons.chevron_left_rounded,
+                    tooltip: l10n.commonPrevious,
+                    onTap: () => _navigateToQuestion(
+                      previousQuestion,
+                      forward: false,
+                    ),
+                  ),
+                ),
+              ),
+            if (nextQuestion != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: _SideNavArrowButton(
+                    key: const ValueKey('question_next_button'),
+                    icon: Icons.chevron_right_rounded,
+                    tooltip: l10n.commonNext,
+                    onTap: () => _navigateToQuestion(
+                      nextQuestion,
+                      forward: true,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1307,5 +1366,112 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
       return error.message;
     }
     return l10n.questionErrVerification;
+  }
+}
+
+class _MetaPill extends StatelessWidget {
+  const _MetaPill({
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    this.icon,
+    this.borderColor,
+    this.fontWeight = FontWeight.w600,
+  });
+
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final IconData? icon;
+  final Color? borderColor;
+  final FontWeight fontWeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+        border: borderColor != null ? Border.all(color: borderColor!) : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: foregroundColor),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.caption.copyWith(
+                fontSize: 11,
+                color: foregroundColor,
+                fontWeight: fontWeight,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SideNavArrowButton extends StatelessWidget {
+  const _SideNavArrowButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.22),
+            width: 1,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color.fromRGBO(15, 23, 42, 0.10),
+              blurRadius: 10,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 28,
+              height: 58,
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
