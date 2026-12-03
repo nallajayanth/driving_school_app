@@ -302,8 +302,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // English mode shows AI translated question + AI Translation badge + Show Original toggle
-        expect(find.text('AI Translation'), findsOneWidget);
+        // English mode shows translated question + Show Original toggle without AI Translation badge
+        expect(find.text('AI Translation'), findsNothing);
         expect(
           find.text('What is the maximum permissible speed here?'),
           findsOneWidget,
@@ -426,7 +426,7 @@ void main() {
         // Both question and options on LearningScreen card appear in English
         expect(find.text('#1: How will you behave here?'), findsOneWidget);
         expect(find.text('Drive carefully up to the people'), findsOneWidget);
-        expect(find.text('AI Translation'), findsOneWidget);
+        expect(find.text('AI Translation'), findsNothing);
         expect(find.text('Show Original (DE)'), findsOneWidget);
 
         // Tap card toggle -> flips right in LearningScreen card to original German
