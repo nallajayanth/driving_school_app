@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:driving_school_mobile_app/features/learning/domain/question.dart';
+import 'package:driving_school_mobile_app/features/learning/presentation/learning_providers.dart';
 import 'package:driving_school_mobile_app/features/learning/presentation/question_detail_screen.dart';
 import 'package:driving_school_mobile_app/features/localization/domain/app_language.dart';
 import 'package:driving_school_mobile_app/features/localization/presentation/language_providers.dart';
@@ -171,5 +172,77 @@ void main() {
         'https://xumtxxuclvemggrjpxwz.supabase.co/storage/v1/object/public/question-images/topics/GW/12800Z.jpg',
       );
     });
+
+    testWidgets(
+      'Middle side arrows navigate between previous and next questions and hide raw document IDs',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(420, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        const q18 = Question(
+          id: 'AT_GW_18',
+          questionNumber: 18,
+          drivingClassId: 'GW',
+          topicId: 13,
+          topic: 'Überholen',
+          subTopic: 'Überholen',
+          text: 'Question 18 statement',
+          textDe: 'Frage 18 Text',
+          textEn: 'Question 18 statement',
+        );
+        const q19 = Question(
+          id: 'AT_GW_19',
+          questionNumber: 19,
+          drivingClassId: 'GW',
+          topicId: 13,
+          topic: 'Überholen',
+          text: 'Question 19 statement',
+          textDe: 'Frage 19 Text',
+          textEn: 'Question 19 statement',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              languagePreferenceProvider.overrideWith(() => _FakeEnglishNotifier()),
+              classQuestionsProvider('GW').overrideWith(
+                (ref) async => const [q18, q19],
+              ),
+            ],
+            child: const MaterialApp(
+              home: QuestionDetailScreen(
+                questionNumber: 18,
+                questionId: 'AT_GW_18',
+                initialQuestion: q18,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Question #18'), findsOneWidget);
+        expect(find.text('AT_GW_18'), findsNothing);
+        expect(find.text('Topic 13: Überholen'), findsOneWidget);
+        // Duplicate subTopic equal to topic is hidden cleanly
+        expect(find.text('Überholen'), findsNothing);
+        expect(find.byKey(const ValueKey('question_prev_button')), findsNothing);
+        expect(find.byKey(const ValueKey('question_next_button')), findsOneWidget);
+
+        // Tap right arrow -> navigates to Question #19
+        await tester.tap(find.byKey(const ValueKey('question_next_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Question #19'), findsOneWidget);
+        expect(find.text('Question 19 statement'), findsOneWidget);
+        expect(find.byKey(const ValueKey('question_prev_button')), findsOneWidget);
+        expect(find.byKey(const ValueKey('question_next_button')), findsNothing);
+
+        // Tap left arrow -> navigates back to Question #18
+        await tester.tap(find.byKey(const ValueKey('question_prev_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Question #18'), findsOneWidget);
+      },
+    );
   });
 }
