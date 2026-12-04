@@ -5,6 +5,7 @@ import '../domain/driving_class.dart';
 import '../domain/learning_unit.dart';
 import '../domain/question.dart';
 import '../domain/question_check_result.dart';
+import '../domain/topic_localization_resolver.dart';
 import 'firestore_query_strategy.dart';
 import 'learning_repository.dart';
 import 'question_mapper.dart';
@@ -242,15 +243,27 @@ class FirestoreLearningRepository implements LearningRepository {
       return const [];
     }
 
-    // Group questions by topicId and topic name
+    // Group questions cleanly by topicId (with subTopic fallback when topicId is null)
     final Map<int, List<Question>> topicGroups = {};
-    final Map<int, String> topicTitles = {};
+    final Map<int, String> topicCategories = {};
+    final Map<int, String> topicSubTitles = {};
 
     for (final q in questions) {
-      final tId = q.topicId ?? 0;
+      final tId =
+          q.topicId ??
+          TopicLocalizationResolver.inferTopicId(
+            subTopic: q.subTopic,
+            topic: q.topic,
+          ) ??
+          0;
       topicGroups.putIfAbsent(tId, () => []).add(q);
-      if (q.topic != null && q.topic!.isNotEmpty) {
-        topicTitles[tId] = q.topic!;
+      final rawTopic = q.topic?.trim();
+      if (rawTopic != null && rawTopic.isNotEmpty) {
+        topicCategories.putIfAbsent(tId, () => rawTopic);
+      }
+      final rawSubTopic = q.subTopic?.trim();
+      if (rawSubTopic != null && rawSubTopic.isNotEmpty) {
+        topicSubTitles.putIfAbsent(tId, () => rawSubTopic);
       }
     }
 
@@ -259,14 +272,22 @@ class FirestoreLearningRepository implements LearningRepository {
 
     for (final tId in sortedTopicIds) {
       final topicQuestions = topicGroups[tId]!;
-      final topicName = topicTitles[tId] ?? 'Topic $tId';
+      final meta = TopicLocalizationResolver.topicsById[tId];
+      final categoryName =
+          topicCategories[tId] ?? meta?.categoryDe ?? 'Topic $tId';
+      final unitTitle =
+          topicSubTitles[tId] ??
+          meta?.subTopicDe ??
+          topicCategories[tId] ??
+          'Topic $tId';
 
       units.add(
         LearningUnit(
           id: 'unit_${targetClass.toLowerCase()}_$tId',
+          topicId: tId > 0 ? tId : null,
           drivingClassId: targetClass,
-          categoryName: topicName,
-          title: topicName,
+          categoryName: categoryName,
+          title: unitTitle,
           totalQuestions: topicQuestions.length,
           examReadyCount: 0,
           box0Count: topicQuestions.length,
