@@ -21,6 +21,7 @@ import '../data/firestore_learning_repository.dart';
 import '../domain/learning_unit.dart';
 import '../domain/question.dart';
 import '../domain/question_localization_resolver.dart';
+import '../domain/topic_localization_resolver.dart';
 import 'learning_providers.dart';
 import 'widgets/class_selector_tabs.dart';
 import 'widgets/learning_unit_card.dart';
@@ -42,6 +43,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
   bool _isSearching = false;
   _LearningViewMode? _activeView;
   String? _selectedTopicFilter;
+  int? _selectedTopicFilterId;
   int _currentPage = 1;
   static const int _pageSize = 25;
 
@@ -186,6 +188,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                 onClassSelected: (code) {
                   setState(() {
                     _selectedTopicFilter = null;
+                    _selectedTopicFilterId = null;
                     _currentPage = 1;
                   });
                   ref
@@ -534,14 +537,29 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: units.length,
-      separatorBuilder: (context, index) =>
-          const SizedBox(height: AppConstants.spacingBase),
+      separatorBuilder: (context, index) {
+        final currentCat = units[index].categoryName.trim().toLowerCase();
+        final nextCat = (index + 1 < units.length)
+            ? units[index + 1].categoryName.trim().toLowerCase()
+            : '';
+        return SizedBox(
+          height: currentCat == nextCat
+              ? AppConstants.spacingSm
+              : AppConstants.spacingBase,
+        );
+      },
       itemBuilder: (context, index) {
         final unit = units[index];
+        final showCategoryHeader =
+            index == 0 ||
+            unit.categoryName.trim().toLowerCase() !=
+                units[index - 1].categoryName.trim().toLowerCase();
         return LearningUnitCard(
           unit: unit,
+          showCategoryHeader: showCategoryHeader,
           onTap: () {
             setState(() {
+              _selectedTopicFilterId = unit.topicId;
               _selectedTopicFilter = unit.title;
               _currentPage = 1;
               _activeView = _LearningViewMode.questions;
@@ -712,7 +730,12 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      _formatTopicTitle(bookmark.topic!),
+                                      TopicLocalizationResolver.resolveTopicName(
+                                        bookmark.topic,
+                                        language: ref.watch(
+                                          languagePreferenceProvider,
+                                        ),
+                                      ),
                                       style: AppTextStyles.caption.copyWith(
                                         color: AppColors.textSecondary,
                                         fontSize: 11,
@@ -776,19 +799,57 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
       error: (err, _) =>
           _buildQuestionsErrorCard(context, selectedClass, err.toString()),
       data: (questions) {
-        final filteredQuestions = _selectedTopicFilter == null
+        final currentLanguage = ref.watch(languagePreferenceProvider);
+        final filteredQuestions = (_selectedTopicFilterId == null &&
+                _selectedTopicFilter == null)
             ? questions
             : questions.where((q) {
-                if (q.topic == null) return false;
-                final formattedTopic = _formatTopicTitle(q.topic!);
-                return formattedTopic.toLowerCase() ==
-                    _selectedTopicFilter!.toLowerCase();
+                if (_selectedTopicFilterId != null) {
+                  final qTopicId =
+                      q.topicId ??
+                      TopicLocalizationResolver.inferTopicId(
+                        subTopic: q.subTopic,
+                        topic: q.topic,
+                      );
+                  return qTopicId == _selectedTopicFilterId;
+                }
+                final filterLower = _selectedTopicFilter!.trim().toLowerCase();
+                final candidates = <String?>[
+                  q.subTopic,
+                  q.topic,
+                  if (q.topic != null) _formatTopicTitle(q.topic!),
+                  if (q.subTopic != null)
+                    TopicLocalizationResolver.resolveSubTopic(
+                      q.subTopic,
+                      topicId: q.topicId,
+                      fallbackTopic: q.topic,
+                      language: currentLanguage,
+                    ),
+                  if (q.topic != null)
+                    TopicLocalizationResolver.resolveTopicName(
+                      q.topic,
+                      topicId: q.topicId,
+                      language: currentLanguage,
+                    ),
+                ];
+                return candidates.any(
+                  (c) => c != null && c.trim().toLowerCase() == filterLower,
+                );
               }).toList();
+
+        final activeFilterLabel =
+            (_selectedTopicFilterId != null || _selectedTopicFilter != null)
+            ? TopicLocalizationResolver.resolveSubTopic(
+                _selectedTopicFilter,
+                topicId: _selectedTopicFilterId,
+                language: currentLanguage,
+              )
+            : null;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (_selectedTopicFilter != null) ...[
+            if (activeFilterLabel != null) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: AppConstants.spacingSm),
                 padding: const EdgeInsets.symmetric(
@@ -810,7 +871,7 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        l10n.learningFilteredByTopic(_selectedTopicFilter!),
+                        l10n.learningFilteredByTopic(activeFilterLabel),
                         style: AppTextStyles.caption.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -823,6 +884,8 @@ class _LearningScreenState extends ConsumerState<LearningScreen> {
                         onTap: () {
                           setState(() {
                             _selectedTopicFilter = null;
+                            _selectedTopicFilterId = null;
+                            _currentPage = 1;
                           });
                         },
                         child: const Icon(
@@ -1309,33 +1372,64 @@ class _LocalizedQuestionCard extends ConsumerWidget {
 
           // Topic & Translation metadata strip
           if ((question.topic != null && question.topic!.isNotEmpty) ||
+              (question.subTopic != null && question.subTopic!.isNotEmpty) ||
               translationAsync.isLoading ||
               translationBundle != null) ...[
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (question.topic != null && question.topic!.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                    ),
-                    child: Text(
-                      formatTopicTitle(question.topic!),
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
+            Builder(
+              builder: (context) {
+                final localizedTopic =
+                    (question.topic != null && question.topic!.isNotEmpty)
+                    ? TopicLocalizationResolver.resolveCategory(
+                        question.topic,
+                        topicId: question.topicId,
+                        language: currentLanguage,
+                      )
+                    : null;
+                final localizedSubTopic =
+                    (question.subTopic != null &&
+                        question.subTopic!.trim().isNotEmpty)
+                    ? TopicLocalizationResolver.resolveSubTopic(
+                        question.subTopic,
+                        topicId: question.topicId,
+                        fallbackTopic: question.topic,
+                        language: currentLanguage,
+                      )
+                    : null;
+                final topicLabel =
+                    localizedSubTopic != null &&
+                        localizedTopic != null &&
+                        localizedSubTopic.toLowerCase() !=
+                            localizedTopic.toLowerCase()
+                    ? '$localizedTopic · $localizedSubTopic'
+                    : (localizedSubTopic ?? localizedTopic);
+
+                return Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (topicLabel != null && topicLabel.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceVariant,
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.radiusSm,
+                          ),
+                        ),
+                        child: Text(
+                          topicLabel,
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
                 if (translationAsync.isLoading)
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -1390,6 +1484,8 @@ class _LocalizedQuestionCard extends ConsumerWidget {
                     ),
                   ),
               ],
+            );
+              },
             ),
           ],
           const SizedBox(height: 8),
