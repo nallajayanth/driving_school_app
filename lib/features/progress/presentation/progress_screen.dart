@@ -12,7 +12,9 @@ import '../../../l10n/l10n_extension.dart';
 import '../../authentication/data/firebase_auth_repository.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../../exam_history/presentation/exam_providers.dart';
+import '../../learning/domain/topic_localization_resolver.dart';
 import '../../learning/presentation/learning_providers.dart';
+import '../../localization/presentation/language_providers.dart';
 import '../data/firestore_learning_progress_repository.dart';
 import '../data/practice_activity_repository.dart';
 import '../domain/learning_progress.dart';
@@ -154,6 +156,7 @@ class ProgressScreen extends ConsumerWidget {
                     // Recent Question Activity
                     _buildRecentActivitySection(
                       context,
+                      ref,
                       summary,
                       practiceOutcomes,
                     ),
@@ -515,12 +518,17 @@ class ProgressScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'GW (${l10n.progressCategoryGw})',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  'GW (${l10n.progressCategoryGw})',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '${summary.gwReviewedCount} / ${summary.gwTotalQuestions}',
                 style: AppTextStyles.caption.copyWith(
@@ -548,12 +556,17 @@ class ProgressScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'B (${l10n.progressCategoryB})',
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  'B (${l10n.progressCategoryB})',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '${summary.bReviewedCount} / ${summary.bTotalQuestions}',
                 style: AppTextStyles.caption.copyWith(
@@ -772,10 +785,12 @@ class ProgressScreen extends ConsumerWidget {
 
   Widget _buildRecentActivitySection(
     BuildContext context,
+    WidgetRef ref,
     StudentLearningSummary summary,
     Map<String, PracticeQuestionOutcome> practiceOutcomes,
   ) {
     final l10n = context.l10n;
+    final currentLanguage = ref.watch(languagePreferenceProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -868,7 +883,10 @@ class ProgressScreen extends ConsumerWidget {
                           ),
                           if (item.topic != null && item.topic!.isNotEmpty)
                             Text(
-                              item.topic!,
+                              TopicLocalizationResolver.resolveTopicName(
+                                item.topic,
+                                language: currentLanguage,
+                              ),
                               style: AppTextStyles.caption.copyWith(
                                 color: AppColors.textSecondary,
                               ),
@@ -1252,23 +1270,24 @@ class ProgressScreen extends ConsumerWidget {
   }
 }
 
-class _LiveTopicsBreakdownSection extends StatefulWidget {
+class _LiveTopicsBreakdownSection extends ConsumerStatefulWidget {
   const _LiveTopicsBreakdownSection({required this.summary});
 
   final StudentLearningSummary summary;
 
   @override
-  State<_LiveTopicsBreakdownSection> createState() =>
+  ConsumerState<_LiveTopicsBreakdownSection> createState() =>
       _LiveTopicsBreakdownSectionState();
 }
 
 class _LiveTopicsBreakdownSectionState
-    extends State<_LiveTopicsBreakdownSection> {
+    extends ConsumerState<_LiveTopicsBreakdownSection> {
   bool _showAll = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final currentLanguage = ref.watch(languagePreferenceProvider);
     final topics = widget.summary.topicBreakdowns;
     final visible = _showAll || topics.length <= 6
         ? topics
@@ -1347,7 +1366,10 @@ class _LiveTopicsBreakdownSectionState
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          topic.topicName,
+                          TopicLocalizationResolver.resolveTopicName(
+                            topic.topicName,
+                            language: currentLanguage,
+                          ),
                           style: AppTextStyles.bodyMedium.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
