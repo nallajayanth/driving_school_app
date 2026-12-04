@@ -241,6 +241,9 @@
     }
   },
   "learningPhaseStartUp": "Start-up phase",
+  "learningPhaseInProgress": "In progress",
+  "learningPhaseNearlyReady": "Nearly ready",
+  "learningPhaseExamReady": "Exam-ready",
 
   "questionTitle": "Question #{number}",
   "@questionTitle": {

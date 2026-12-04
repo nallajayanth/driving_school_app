@@ -144,6 +144,9 @@
   "learningFailedLoadUnits": "Lerneinheiten konnten nicht geladen werden",
   "learningExamReadyBadge": "{ready} / {total} Prüfungsreif",
   "learningPhaseStartUp": "Startphase",
+  "learningPhaseInProgress": "In Bearbeitung",
+  "learningPhaseNearlyReady": "Fast bereit",
+  "learningPhaseExamReady": "Prüfungsreif",
 
   "questionTitle": "Frage #{number}",
   "questionNotFoundTitle": "Frage #{number} nicht gefunden",

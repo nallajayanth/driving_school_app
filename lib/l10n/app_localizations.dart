@@ -914,6 +914,24 @@ abstract class AppLocalizations {
   /// **'Start-up phase'**
   String get learningPhaseStartUp;
 
+  /// No description provided for @learningPhaseInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get learningPhaseInProgress;
+
+  /// No description provided for @learningPhaseNearlyReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearly ready'**
+  String get learningPhaseNearlyReady;
+
+  /// No description provided for @learningPhaseExamReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Exam-ready'**
+  String get learningPhaseExamReady;
+
   /// No description provided for @questionTitle.
   ///
   /// In en, this message translates to:

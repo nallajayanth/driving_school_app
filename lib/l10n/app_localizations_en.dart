@@ -483,6 +483,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learningPhaseStartUp => 'Start-up phase';
 
   @override
+  String get learningPhaseInProgress => 'In progress';
+
+  @override
+  String get learningPhaseNearlyReady => 'Nearly ready';
+
+  @override
+  String get learningPhaseExamReady => 'Exam-ready';
+
+  @override
   String questionTitle(int number) {
     return 'Question #$number';
   }
