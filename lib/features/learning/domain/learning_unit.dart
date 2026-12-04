@@ -2,6 +2,7 @@
 class LearningUnit {
   const LearningUnit({
     required this.id,
+    this.topicId,
     required this.drivingClassId,
     required this.categoryName,
     required this.title,
@@ -17,6 +18,7 @@ class LearningUnit {
   });
 
   final String id;
+  final int? topicId;
   final String drivingClassId; // e.g. "GW"
   final String categoryName; // e.g. "General traffic regulations, tunnels"
   final String title; // e.g. "General rules of the road, tunnel"
@@ -30,9 +32,44 @@ class LearningUnit {
   final String phaseLabel; // e.g. "Start-up phase"
   final String phaseIcon; // e.g. "🚦"
 
+  LearningUnit copyWith({
+    String? id,
+    int? topicId,
+    String? drivingClassId,
+    String? categoryName,
+    String? title,
+    int? totalQuestions,
+    int? examReadyCount,
+    int? box0Count,
+    int? box1Count,
+    int? box2Count,
+    int? box3Count,
+    double? readinessPercentage,
+    String? phaseLabel,
+    String? phaseIcon,
+  }) {
+    return LearningUnit(
+      id: id ?? this.id,
+      topicId: topicId ?? this.topicId,
+      drivingClassId: drivingClassId ?? this.drivingClassId,
+      categoryName: categoryName ?? this.categoryName,
+      title: title ?? this.title,
+      totalQuestions: totalQuestions ?? this.totalQuestions,
+      examReadyCount: examReadyCount ?? this.examReadyCount,
+      box0Count: box0Count ?? this.box0Count,
+      box1Count: box1Count ?? this.box1Count,
+      box2Count: box2Count ?? this.box2Count,
+      box3Count: box3Count ?? this.box3Count,
+      readinessPercentage: readinessPercentage ?? this.readinessPercentage,
+      phaseLabel: phaseLabel ?? this.phaseLabel,
+      phaseIcon: phaseIcon ?? this.phaseIcon,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
+      if (topicId != null) 'topicId': topicId,
       'drivingClassId': drivingClassId,
       'categoryName': categoryName,
       'title': title,
@@ -51,6 +88,7 @@ class LearningUnit {
   factory LearningUnit.fromJson(Map<String, dynamic> json) {
     return LearningUnit(
       id: json['id'] as String,
+      topicId: (json['topicId'] as num?)?.toInt(),
       drivingClassId: json['drivingClassId'] as String,
       categoryName: json['categoryName'] as String,
       title: json['title'] as String,
@@ -72,6 +110,7 @@ class LearningUnit {
       other is LearningUnit &&
           runtimeType == other.runtimeType &&
           id == other.id &&
+          topicId == other.topicId &&
           drivingClassId == other.drivingClassId &&
           categoryName == other.categoryName &&
           title == other.title &&
@@ -88,6 +127,7 @@ class LearningUnit {
   @override
   int get hashCode => Object.hash(
     id,
+    topicId,
     drivingClassId,
     categoryName,
     title,
