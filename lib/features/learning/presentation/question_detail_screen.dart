@@ -15,6 +15,7 @@ import '../../progress/domain/student_question_progress.dart';
 import '../../progress/presentation/progress_providers.dart';
 import '../domain/question.dart';
 import '../domain/question_localization_resolver.dart';
+import '../domain/topic_localization_resolver.dart';
 import 'learning_providers.dart';
 import 'widgets/question_media_image.dart';
 
@@ -276,12 +277,36 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
         hasSideNav ? (screenWidth < 360 ? 28.0 : 34.0) : AppConstants.spacingBase;
 
     final l10n = context.l10n;
-    final normalizedSubTopic = question.subTopic?.trim();
+    final localizedTopicName =
+        (question.topic != null && question.topic!.trim().isNotEmpty)
+        ? TopicLocalizationResolver.resolveCategory(
+            question.topic,
+            topicId: question.topicId,
+            language: currentLanguage,
+          )
+        : null;
+    final rawSubTopic = question.subTopic?.trim();
+    final localizedSubTopic = (rawSubTopic != null && rawSubTopic.isNotEmpty)
+        ? TopicLocalizationResolver.resolveSubTopic(
+            rawSubTopic,
+            topicId: question.topicId,
+            fallbackTopic: question.topic,
+            language: currentLanguage,
+          )
+        : null;
     final showDistinctSubTopic =
-        normalizedSubTopic != null &&
-        normalizedSubTopic.isNotEmpty &&
-        normalizedSubTopic.toLowerCase() !=
-            (question.topic ?? '').trim().toLowerCase();
+        localizedSubTopic != null &&
+        localizedSubTopic.isNotEmpty &&
+        localizedSubTopic.toLowerCase() !=
+            (localizedTopicName ?? '').trim().toLowerCase();
+    final localizedClassification =
+        (question.classification != null &&
+            question.classification!.trim().isNotEmpty)
+        ? TopicLocalizationResolver.resolveClassification(
+            question.classification,
+            language: currentLanguage,
+          )
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -528,20 +553,20 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                       ],
                     ),
 
-                    // Subtle Topic Breadcrumb Line (deduplicated)
-                    if ((question.topic != null &&
-                            question.topic!.isNotEmpty) ||
+                    // Subtle Topic Breadcrumb Line (deduplicated & localized)
+                    if ((localizedTopicName != null &&
+                            localizedTopicName.isNotEmpty) ||
                         showDistinctSubTopic ||
-                        (question.classification != null &&
-                            question.classification!.isNotEmpty)) ...[
+                        (localizedClassification != null &&
+                            localizedClassification.isNotEmpty)) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (question.topic != null &&
-                              question.topic!.isNotEmpty)
+                          if (localizedTopicName != null &&
+                              localizedTopicName.isNotEmpty)
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -555,9 +580,9 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                                   question.topicId != null
                                       ? l10n.questionTopicLabel(
                                           question.topicId!,
-                                          question.topic!,
+                                          localizedTopicName,
                                         )
-                                      : _formatTopicTitle(question.topic!),
+                                      : localizedTopicName,
                                   style: AppTextStyles.caption.copyWith(
                                     color: AppColors.textSecondary,
                                     fontSize: 11.5,
@@ -568,14 +593,14 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
                             ),
                           if (showDistinctSubTopic)
                             _MetaPill(
-                              label: normalizedSubTopic,
+                              label: localizedSubTopic,
                               backgroundColor: AppColors.surfaceVariant,
                               foregroundColor: AppColors.textSecondary,
                             ),
-                          if (question.classification != null &&
-                              question.classification!.isNotEmpty)
+                          if (localizedClassification != null &&
+                              localizedClassification.isNotEmpty)
                             _MetaPill(
-                              label: question.classification!,
+                              label: localizedClassification,
                               backgroundColor: AppColors.surfaceVariant,
                               foregroundColor: AppColors.textSecondary,
                             ),
@@ -1340,16 +1365,6 @@ class _QuestionDetailScreenState extends ConsumerState<QuestionDetailScreen> {
         ),
       ),
     );
-  }
-
-  String _formatTopicTitle(String rawTopic) {
-    return rawTopic
-        .replaceAll('_', ' ')
-        .split(' ')
-        .map(
-          (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '',
-        )
-        .join(' ');
   }
 
   String _formatVerificationError(AppLocalizations l10n, Object? error) {
