@@ -1,20 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../l10n/l10n_extension.dart';
+import '../../../localization/presentation/language_providers.dart';
 import '../../domain/learning_unit.dart';
+import '../../domain/topic_localization_resolver.dart';
 
 /// Topic / Learning Unit Card matching the reference Powerdrive Learning design.
 /// Features a sleek left blue accent stripe, exam readiness bar, Leitner status counters, and phase label.
-class LearningUnitCard extends StatelessWidget {
-  const LearningUnitCard({super.key, required this.unit, this.onTap});
+class LearningUnitCard extends ConsumerWidget {
+  const LearningUnitCard({
+    super.key,
+    required this.unit,
+    this.onTap,
+    this.showCategoryHeader = true,
+  });
 
   final LearningUnit unit;
   final VoidCallback? onTap;
+  final bool showCategoryHeader;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentLanguage = ref.watch(languagePreferenceProvider);
+    final localizedCategory = TopicLocalizationResolver.resolveCategory(
+      unit.categoryName,
+      topicId: unit.topicId,
+      language: currentLanguage,
+    );
+    final localizedTitle = TopicLocalizationResolver.resolveSubTopic(
+      unit.title,
+      topicId: unit.topicId,
+      fallbackTopic: unit.categoryName,
+      language: currentLanguage,
+    );
     final progressFraction = unit.totalQuestions > 0
         ? (unit.examReadyCount / unit.totalQuestions).clamp(0.0, 1.0)
         : 0.0;
@@ -22,37 +43,39 @@ class LearningUnitCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Category Header with book icon
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.primarySubtle,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Icon(
-                Icons.folder_outlined,
-                size: 14,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(width: AppConstants.spacingSm),
-            Expanded(
-              child: Text(
-                unit.categoryName,
-                style: AppTextStyles.h3.copyWith(
-                  color: AppColors.primary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+        if (showCategoryHeader) ...[
+          // Category Header with folder icon
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySubtle,
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                child: const Icon(
+                  Icons.folder_outlined,
+                  size: 14,
+                  color: AppColors.primary,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppConstants.spacingSm),
+              const SizedBox(width: AppConstants.spacingSm),
+              Expanded(
+                child: Text(
+                  localizedCategory,
+                  style: AppTextStyles.h3.copyWith(
+                    color: AppColors.primary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spacingSm),
+        ],
 
         // Unit Content Card with left accent line
         Container(
@@ -112,7 +135,7 @@ class LearningUnitCard extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                unit.title,
+                                localizedTitle,
                                 style: AppTextStyles.bodyLarge.copyWith(
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
@@ -194,9 +217,13 @@ class LearningUnitCard extends StatelessWidget {
         );
 
         final l10n = context.l10n;
-        final phaseText = unit.phaseLabel == 'Start-up phase'
-            ? l10n.learningPhaseStartUp
-            : unit.phaseLabel;
+        final phaseText = switch (unit.phaseLabel) {
+          'Start-up phase' => l10n.learningPhaseStartUp,
+          'In progress' => l10n.learningPhaseInProgress,
+          'Nearly ready' => l10n.learningPhaseNearlyReady,
+          'Exam-ready' => l10n.learningPhaseExamReady,
+          _ => unit.phaseLabel,
+        };
         final phase = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
