@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../progress/domain/student_question_progress.dart';
 import '../../progress/presentation/progress_providers.dart';
 import '../data/backend_learning_repository.dart';
 import '../data/firestore_learning_repository.dart';
@@ -12,6 +13,7 @@ import '../domain/driving_class.dart';
 import '../domain/learning_unit.dart';
 import '../domain/question.dart';
 import '../domain/question_check_result.dart';
+import '../domain/topic_localization_resolver.dart';
 
 /// Provider exposing the mock learning repository instance.
 final mockLearningRepositoryProvider = Provider<MockLearningRepository>((ref) {
@@ -105,10 +107,118 @@ class SelectedLearningClassNotifier extends Notifier<String> {
 }
 
 /// FutureProvider querying learning units, optionally filtered by driving class code (e.g. "GW").
+///
+/// In live Firestore / Backend mode, enriches each topic unit with the student's real-time
+/// Leitner box progress and readiness metrics from [studentProgressMapProvider] and
+/// [practiceActivityMapProvider].
 final learningUnitsProvider =
     FutureProvider.family<List<LearningUnit>, String?>((ref, classCode) async {
       final repo = ref.watch(learningRepositoryProvider);
-      return repo.getLearningUnits(drivingClassId: classCode);
+      final units = await repo.getLearningUnits(drivingClassId: classCode);
+
+      if (repo is! FirestoreLearningRepository &&
+          repo is! BackendLearningRepository) {
+        return units;
+      }
+
+      final questions = await repo.getQuestions(drivingClassId: classCode);
+      if (questions.isEmpty) {
+        return units;
+      }
+
+      final progressMap =
+          ref.watch(studentProgressMapProvider).value ?? const {};
+      final practiceOutcomes =
+          ref.watch(practiceActivityMapProvider).value ?? const {};
+
+      final questionsByTopicId = <int, List<Question>>{};
+      final questionsByTitleKey = <String, List<Question>>{};
+
+      for (final q in questions) {
+        final effectiveTopicId =
+            q.topicId ??
+            TopicLocalizationResolver.inferTopicId(
+              subTopic: q.subTopic,
+              topic: q.topic,
+            );
+        if (effectiveTopicId != null) {
+          questionsByTopicId
+              .putIfAbsent(effectiveTopicId, () => [])
+              .add(q);
+        }
+        final key =
+            (q.subTopic?.trim().isNotEmpty == true
+                    ? q.subTopic!
+                    : (q.topic ?? 'general'))
+                .trim()
+                .toLowerCase();
+        questionsByTitleKey.putIfAbsent(key, () => []).add(q);
+      }
+
+      return units.map((unit) {
+        final unitTopicId =
+            unit.topicId ??
+            TopicLocalizationResolver.extractTopicIdFromUnitId(unit.id);
+        final unitQuestions = unitTopicId != null &&
+                questionsByTopicId.containsKey(unitTopicId)
+            ? questionsByTopicId[unitTopicId]!
+            : (questionsByTitleKey[unit.title.trim().toLowerCase()] ??
+                  const <Question>[]);
+
+        if (unitQuestions.isEmpty) {
+          return unit;
+        }
+
+        int box0 = 0;
+        int box1 = 0;
+        int box2 = 0;
+        int box3 = 0;
+
+        for (final q in unitQuestions) {
+          final prog = progressMap[q.id];
+          final outcome = practiceOutcomes[q.id];
+          if (prog?.studyStatus == StudyStatus.reviewed) {
+            box3++;
+          } else if (outcome?.isCorrect == true) {
+            box2++;
+          } else if (prog != null || outcome != null) {
+            box1++;
+          } else {
+            box0++;
+          }
+        }
+
+        final total = unitQuestions.length;
+        final readiness = total > 0 ? (box3 / total) * 100.0 : 0.0;
+        final String phaseLabel;
+        final String phaseIcon;
+        if (readiness >= 100.0 && total > 0) {
+          phaseLabel = 'Exam-ready';
+          phaseIcon = '✅';
+        } else if (readiness >= 60.0) {
+          phaseLabel = 'Nearly ready';
+          phaseIcon = '🎯';
+        } else if (box1 + box2 + box3 > 0) {
+          phaseLabel = 'In progress';
+          phaseIcon = '📈';
+        } else {
+          phaseLabel = 'Start-up phase';
+          phaseIcon = '🚦';
+        }
+
+        return unit.copyWith(
+          topicId: unitTopicId ?? unit.topicId,
+          totalQuestions: total,
+          examReadyCount: box3,
+          box0Count: box0,
+          box1Count: box1,
+          box2Count: box2,
+          box3Count: box3,
+          readinessPercentage: readiness,
+          phaseLabel: phaseLabel,
+          phaseIcon: phaseIcon,
+        );
+      }).toList(growable: false);
     });
 
 /// FutureProvider querying all questions for a specific driving class code (e.g. "GW" -> 42 questions, "B" -> 32 questions).
