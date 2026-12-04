@@ -133,9 +133,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Topic 1: Verkehrszeichen'), findsOneWidget);
-      expect(find.text('Gefahrenzeichen'), findsOneWidget);
-      expect(find.text('Hauptfrage'), findsOneWidget);
+      expect(find.text('Topic 1: Traffic Signs'), findsOneWidget);
+      expect(find.text('Danger Warning Signs'), findsOneWidget);
+      expect(find.text('Main Question'), findsOneWidget);
       expect(find.text('3 Points'), findsOneWidget);
     });
 
@@ -222,8 +222,9 @@ void main() {
 
         expect(find.text('Question #18'), findsOneWidget);
         expect(find.text('AT_GW_18'), findsNothing);
-        expect(find.text('Topic 13: Überholen'), findsOneWidget);
+        expect(find.text('Topic 13: Overtaking'), findsOneWidget);
         // Duplicate subTopic equal to topic is hidden cleanly
+        expect(find.text('Overtaking'), findsNothing);
         expect(find.text('Überholen'), findsNothing);
         expect(find.byKey(const ValueKey('question_prev_button')), findsNothing);
         expect(find.byKey(const ValueKey('question_next_button')), findsOneWidget);
