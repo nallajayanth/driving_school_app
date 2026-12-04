@@ -1,21 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../l10n/l10n_extension.dart';
+import '../../../learning/domain/topic_localization_resolver.dart';
+import '../../../localization/presentation/language_providers.dart';
 import '../../domain/learning_progress.dart';
 
 /// Card presenting learning metrics and exam readiness for an individual topic.
-class TopicProgressCard extends StatelessWidget {
+class TopicProgressCard extends ConsumerWidget {
   const TopicProgressCard({super.key, required this.topic, this.onTap});
 
   final TopicProgress topic;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentLanguage = ref.watch(languagePreferenceProvider);
+    final localizedTopicName = TopicLocalizationResolver.resolveTopicName(
+      topic.topicName,
+      language: currentLanguage,
+    );
     final progressFraction = (topic.progressPercentage / 100.0).clamp(0.0, 1.0);
 
     return AppCard(
@@ -46,7 +54,7 @@ class TopicProgressCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      topic.topicName,
+                      localizedTopicName,
                       style: AppTextStyles.h3.copyWith(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
