@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/motion_widgets.dart';
 import '../../../l10n/l10n_extension.dart';
 import '../../exam_history/domain/exam_attempt.dart';
 import '../../exam_history/presentation/exam_providers.dart';
@@ -240,53 +241,71 @@ class _ExamResultBody extends StatelessWidget {
                 const SizedBox(height: AppConstants.spacingBase),
 
                 // Performance Score Card
-                AppCard(
-                  child: Column(
-                    children: [
-                      Text(
-                        l10n.examResultScoreLabel,
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.textSecondary,
-                          letterSpacing: 1.1,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: AppConstants.spacingSm),
-                      Text(
-                        requiresReview
-                            ? l10n.examResultPendingReview
-                            : '${attempt.scorePercentage.toStringAsFixed(0)}%',
-                        style: AppTextStyles.h1.copyWith(
-                          fontSize: requiresReview ? 32 : 48,
-                          color: statusColor,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: AppConstants.spacingXs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusFull,
-                          ),
-                        ),
-                        child: Text(
-                          statusText,
-                          style: AppTextStyles.labelMedium.copyWith(
-                            color: statusColor,
+                StaggeredEntrance(
+                  index: 0,
+                  child: AppCard(
+                    child: Column(
+                      children: [
+                        Text(
+                          l10n.examResultScoreLabel,
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.textSecondary,
+                            letterSpacing: 1.1,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: AppConstants.spacingBase),
-                      const Divider(height: 1),
-                      const SizedBox(height: AppConstants.spacingBase),
+                        const SizedBox(height: AppConstants.spacingMd),
+                        if (requiresReview)
+                          Text(
+                            l10n.examResultPendingReview,
+                            style: AppTextStyles.h1.copyWith(
+                              fontSize: 32,
+                              color: statusColor,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
+                        else
+                          AnimatedReadinessRing(
+                            progress: (attempt.scorePercentage / 100.0).clamp(
+                              0.0,
+                              1.0,
+                            ),
+                            centerLabel:
+                                '${attempt.scorePercentage.toStringAsFixed(0)}%',
+                            size: 112,
+                            strokeWidth: 9.5,
+                            trackColor: statusColor.withValues(alpha: 0.14),
+                            arcStartColor: statusColor,
+                            arcEndColor: isPass
+                                ? AppColors.accentTeal
+                                : const Color(0xFFF97316),
+                            centerTextColor: statusColor,
+                          ),
+                        const SizedBox(height: AppConstants.spacingSm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusFull,
+                            ),
+                          ),
+                          child: Text(
+                            statusText,
+                            style: AppTextStyles.labelMedium.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppConstants.spacingBase),
+                        const Divider(height: 1),
+                        const SizedBox(height: AppConstants.spacingBase),
 
-                      // Metrics row
+                        // Metrics row
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
@@ -312,6 +331,7 @@ class _ExamResultBody extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
                 ),
 
                 // Mistakes / Skipped Questions Breakdown

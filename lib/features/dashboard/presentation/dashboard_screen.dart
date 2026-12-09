@@ -6,6 +6,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/motion_widgets.dart';
 import '../../../l10n/l10n_extension.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../../exam_history/presentation/exam_providers.dart';
@@ -19,8 +20,8 @@ import 'widgets/dashboard_action_button.dart';
 import 'widgets/status_card.dart';
 import 'widgets/tip_banner.dart';
 
-/// Main home dashboard showing personalized greeting, resume prompt,
-/// quick actions, and live/demo learning progress cards.
+/// Flagship Home Study Cockpit showing animated readiness ring, live streak,
+/// resume learning banner, tactile quick actions, and mastery status cards.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -59,27 +60,75 @@ class DashboardScreen extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(
             horizontal: AppConstants.spacingBase,
-            vertical: AppConstants.spacingBase,
+            vertical: AppConstants.spacingMd,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildStatusBanner(context, isLiveBackend),
-              const SizedBox(height: AppConstants.spacingMd),
-
-              _buildWelcomeCard(context, ref, userAsync),
-              const SizedBox(height: AppConstants.spacingBase),
-
-              _buildProgressSection(
-                context,
-                ref,
-                isLiveBackend: isLiveBackend,
-                liveSummaryAsync: liveSummaryAsync,
-                demoProgressAsync: demoProgressAsync,
+              StaggeredEntrance(
+                index: 0,
+                child: _buildHeroCockpitCard(
+                  context,
+                  ref,
+                  userAsync: userAsync,
+                  isLiveBackend: isLiveBackend,
+                  liveSummary: liveSummaryAsync?.value,
+                  demoProgress: demoProgressAsync?.value,
+                ),
               ),
               const SizedBox(height: AppConstants.spacingBase),
 
-              TipBanner(tipText: l10n.dashboardTipText),
+              StaggeredEntrance(
+                index: 1,
+                child: Column(
+                  children: [
+                    DashboardActionButton(
+                      emoji: '🧠',
+                      icon: Icons.psychology_rounded,
+                      accentColor: AppColors.primary,
+                      label: l10n.dashboardActionPracticeTitle,
+                      subtitle: l10n.dashboardActionPracticeSubtitle,
+                      onTap: () => context.go('/learning'),
+                    ),
+                    const SizedBox(height: AppConstants.spacingSm),
+                    DashboardActionButton(
+                      emoji: '📝',
+                      icon: Icons.assignment_turned_in_rounded,
+                      accentColor: AppColors.accentTeal,
+                      label: l10n.dashboardActionPreCheckTitle,
+                      subtitle: l10n.dashboardActionPreCheckSubtitle,
+                      onTap: () => context.go('/preliminary-check'),
+                    ),
+                    const SizedBox(height: AppConstants.spacingSm),
+                    DashboardActionButton(
+                      emoji: '📊',
+                      icon: Icons.leaderboard_rounded,
+                      accentColor: AppColors.accentIndigo,
+                      label: l10n.dashboardActionStatsTitle,
+                      subtitle: l10n.dashboardActionStatsSubtitle,
+                      onTap: () => context.push('/exam-history'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppConstants.spacingBase),
+
+              StaggeredEntrance(
+                index: 2,
+                child: _buildProgressSection(
+                  context,
+                  ref,
+                  isLiveBackend: isLiveBackend,
+                  liveSummaryAsync: liveSummaryAsync,
+                  demoProgressAsync: demoProgressAsync,
+                ),
+              ),
+              const SizedBox(height: AppConstants.spacingBase),
+
+              StaggeredEntrance(
+                index: 3,
+                child: TipBanner(tipText: l10n.dashboardTipText),
+              ),
               const SizedBox(height: AppConstants.spacingXl),
             ],
           ),
@@ -88,82 +137,14 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusBanner(BuildContext context, bool isLive) {
-    final l10n = context.l10n;
-    if (isLive) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppColors.box3Background,
-          borderRadius: BorderRadius.circular(AppConstants.radiusPill),
-          border: Border.all(
-            color: AppColors.success.withValues(alpha: 0.5),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.cloud_done_rounded,
-              size: 13,
-              color: AppColors.success,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                l10n.dashboardLiveBanner,
-                style: AppTextStyles.label.copyWith(
-                  color: AppColors.success,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.primarySubtle,
-        borderRadius: BorderRadius.circular(AppConstants.radiusPill),
-        border: Border.all(
-          color: AppColors.primaryLight.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.verified_user_outlined,
-            size: 13,
-            color: AppColors.primary,
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              l10n.dashboardDemoBanner,
-              style: AppTextStyles.label.copyWith(
-                color: AppColors.primaryDark,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWelcomeCard(
+  Widget _buildHeroCockpitCard(
     BuildContext context,
-    WidgetRef ref,
-    AsyncValue userAsync,
-  ) {
+    WidgetRef ref, {
+    required AsyncValue userAsync,
+    required bool isLiveBackend,
+    StudentLearningSummary? liveSummary,
+    LearningProgress? demoProgress,
+  }) {
     final l10n = context.l10n;
     final userName = userAsync.when(
       data: (user) => (user?.name as String?)?.trim().isNotEmpty == true
@@ -174,180 +155,318 @@ class DashboardScreen extends ConsumerWidget {
     );
     final resumeState = ref.watch(resumeLearningStateProvider).value;
 
-    return AppCard(
-      padding: const EdgeInsets.all(AppConstants.spacingBase),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.primary, AppColors.primaryDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    userName.isNotEmpty ? userName[0].toUpperCase() : 'S',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppConstants.spacingMd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.dashboardWelcomeUser(userName),
-                      style: AppTextStyles.h1.copyWith(
-                        fontSize: 19,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.dashboardRoleCandidate,
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.spacingMd),
-          Text(
-            l10n.dashboardIntroText,
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: AppConstants.spacingLg),
+    final double readinessFraction;
+    final int streakDays;
+    if (isLiveBackend && liveSummary != null) {
+      readinessFraction = liveSummary.totalAvailableQuestions > 0
+          ? (liveSummary.attemptedCount / liveSummary.totalAvailableQuestions)
+                .clamp(0.0, 1.0)
+          : 0.0;
+      streakDays = liveSummary.learningStreakDays;
+    } else if (demoProgress != null) {
+      final total =
+          demoProgress.box0QuestionsCount +
+          demoProgress.subject1QuestionsCount +
+          demoProgress.subject2QuestionsCount +
+          demoProgress.subject3QuestionsCount;
+      readinessFraction = total > 0
+          ? (demoProgress.totalQuestionsAnswered / total).clamp(0.0, 1.0)
+          : 0.0;
+      streakDays = 0;
+    } else {
+      readinessFraction = 0.0;
+      streakDays = 0;
+    }
+    final readinessPct = (readinessFraction * 100).round();
 
-          if (resumeState != null &&
-              resumeState.lastQuestionNumber != null) ...[
-            InkWell(
-              onTap: () {
-                context.push(
-                  '/learning/question/${resumeState.lastQuestionNumber}?id=${resumeState.lastQuestionId}',
-                  extra: resumeState.lastQuestionId,
-                );
-              },
-              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-              child: Container(
-                padding: const EdgeInsets.all(AppConstants.spacingMd),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.35),
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color.fromRGBO(37, 99, 235, 0.08),
-                      blurRadius: 6,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.dashboardContinueLearning,
-                            style: AppTextStyles.label.copyWith(
-                              color: AppColors.primaryDark,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.dashboardResumeQuestion(
-                              resumeState.lastQuestionNumber!,
-                              resumeState.lastModuleCode,
-                            ),
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: AppColors.primary,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: AppColors.heroDarkGradient,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryDark.withValues(alpha: 0.24),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
             ),
-            const SizedBox(height: AppConstants.spacingMd),
           ],
+        ),
+        child: Stack(
+          children: [
+            // Subtle ambient radial glow orbs
+            Positioned(
+              right: -36,
+              top: -36,
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -24,
+              bottom: -40,
+              child: Container(
+                width: 110,
+                height: 110,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF34D399).withValues(alpha: 0.10),
+                ),
+              ),
+            ),
 
-          DashboardActionButton(
-            emoji: '🧠',
-            icon: Icons.psychology_outlined,
-            label: l10n.dashboardActionPracticeTitle,
-            subtitle: l10n.dashboardActionPracticeSubtitle,
-            onTap: () => context.go('/learning'),
+            Padding(
+              padding: const EdgeInsets.all(AppConstants.spacingBase),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top pill strip: Environment status + optional streak badge
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _buildHeroStatusChip(context, isLiveBackend),
+                      if (streakDays > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B).withValues(
+                              alpha: 0.2,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusPill,
+                            ),
+                            border: Border.all(
+                              color: const Color(0xFFFBBF24).withValues(
+                                alpha: 0.45,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.local_fire_department_rounded,
+                                size: 13,
+                                color: Color(0xFFFBBF24),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                l10n.progressStreakDays(streakDays),
+                                style: AppTextStyles.caption.copyWith(
+                                  color: const Color(0xFFFEF3C7),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Greeting & Animated Circular Readiness Ring
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final showRing = constraints.maxWidth >= 260;
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.dashboardWelcomeUser(userName),
+                                  style: AppTextStyles.h1.copyWith(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    letterSpacing: -0.4,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  l10n.dashboardRoleCandidate,
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: const Color(0xFFBFDBFE),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (showRing) ...[
+                            const SizedBox(width: 12),
+                            AnimatedReadinessRing(
+                              progress: readinessFraction,
+                              centerLabel: '$readinessPct%',
+                              centerSubLabel: l10n.progressMetricAttempted,
+                              size: 68,
+                              strokeWidth: 6.5,
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+
+                  Text(
+                    l10n.dashboardIntroText,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      height: 1.38,
+                      fontSize: 13,
+                    ),
+                  ),
+
+                  if (resumeState != null &&
+                      resumeState.lastQuestionNumber != null) ...[
+                    const SizedBox(height: 14),
+                    TactileScaleTap(
+                      onTap: () {
+                        context.push(
+                          '/learning/question/${resumeState.lastQuestionNumber}?id=${resumeState.lastQuestionId}',
+                          extra: resumeState.lastQuestionId,
+                        );
+                      },
+                      pressedScale: 0.98,
+                      enableHaptics: true,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color.fromRGBO(15, 23, 42, 0.16),
+                              blurRadius: 12,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                gradient: AppColors.primaryActionGradient,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.dashboardContinueLearning,
+                                    style: AppTextStyles.label.copyWith(
+                                      color: AppColors.primaryDark,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    l10n.dashboardResumeQuestion(
+                                      resumeState.lastQuestionNumber!,
+                                      resumeState.lastModuleCode,
+                                    ),
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 11.5,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: const BoxDecoration(
+                                color: AppColors.primarySubtle,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.arrow_forward_rounded,
+                                color: AppColors.primary,
+                                size: 16,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroStatusChip(BuildContext context, bool isLive) {
+    final l10n = context.l10n;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: isLive
+            ? const Color(0xFF10B981).withValues(alpha: 0.18)
+            : Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppConstants.radiusPill),
+        border: Border.all(
+          color: isLive
+              ? const Color(0xFF34D399).withValues(alpha: 0.45)
+              : Colors.white.withValues(alpha: 0.28),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isLive ? Icons.cloud_done_rounded : Icons.verified_user_outlined,
+            size: 12.5,
+            color: isLive ? const Color(0xFF6EE7B7) : const Color(0xFFBAE6FD),
           ),
-          const SizedBox(height: AppConstants.spacingSm),
-
-          DashboardActionButton(
-            emoji: '📝',
-            icon: Icons.assignment_outlined,
-            label: l10n.dashboardActionPreCheckTitle,
-            subtitle: l10n.dashboardActionPreCheckSubtitle,
-            onTap: () => context.go('/preliminary-check'),
-          ),
-          const SizedBox(height: AppConstants.spacingSm),
-
-          DashboardActionButton(
-            emoji: '📊',
-            icon: Icons.leaderboard_outlined,
-            label: l10n.dashboardActionStatsTitle,
-            subtitle: l10n.dashboardActionStatsSubtitle,
-            onTap: () => context.push('/exam-history'),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              isLive ? l10n.dashboardLiveBanner : l10n.dashboardDemoBanner,
+              style: AppTextStyles.label.copyWith(
+                color: Colors.white,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -373,7 +492,7 @@ class DashboardScreen extends ConsumerWidget {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
-                runSpacing: 4,
+                runSpacing: 6,
                 children: [
                   ConstrainedBox(
                     constraints: BoxConstraints(
@@ -383,22 +502,22 @@ class DashboardScreen extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: AppColors.primarySubtle,
-                            borderRadius: BorderRadius.circular(8),
+                            gradient: AppColors.primaryActionGradient,
+                            borderRadius: BorderRadius.circular(9),
                           ),
                           child: const Icon(
                             Icons.trending_up_rounded,
-                            color: AppColors.primary,
-                            size: 18,
+                            color: Colors.white,
+                            size: 16,
                           ),
                         ),
                         const SizedBox(width: AppConstants.spacingSm),
                         Flexible(
                           child: Text(
                             l10n.dashboardProgressTitle,
-                            style: AppTextStyles.h2.copyWith(fontSize: 17),
+                            style: AppTextStyles.h2.copyWith(fontSize: 16.5),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -408,17 +527,23 @@ class DashboardScreen extends ConsumerWidget {
                   TextButton(
                     onPressed: () => context.go('/progress'),
                     style: TextButton.styleFrom(
+                      backgroundColor: AppColors.primarySubtle,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
+                        horizontal: 10,
+                        vertical: 5,
                       ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusPill,
+                        ),
+                      ),
                     ),
                     child: Text(
                       l10n.dashboardProgressViewDetails,
                       style: AppTextStyles.caption.copyWith(
-                        color: AppColors.primary,
+                        color: AppColors.primaryDark,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

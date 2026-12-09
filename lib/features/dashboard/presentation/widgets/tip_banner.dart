@@ -17,26 +17,44 @@ class TipBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.spacingBase,
-        vertical: 12,
+        vertical: 13,
       ),
       decoration: BoxDecoration(
-        color: AppColors.warningSubtle,
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.all(color: AppColors.warningBorder, width: 1),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+        border: Border.all(color: AppColors.warningBorder, width: 1.1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color.fromRGBO(245, 158, 11, 0.08),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
+              gradient: AppColors.streakAmberGradient,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color.fromRGBO(245, 158, 11, 0.25),
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
+                ),
+              ],
             ),
             child: const Icon(
               Icons.lightbulb_rounded,
               size: 16,
-              color: AppColors.warning,
+              color: Colors.white,
             ),
           ),
           const SizedBox(width: AppConstants.spacingMd),
@@ -48,17 +66,18 @@ class TipBanner extends StatelessWidget {
                   context.l10n.dashboardTipLabel,
                   style: AppTextStyles.labelSmall.copyWith(
                     color: const Color(0xFFB45309),
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   tipText,
                   style: AppTextStyles.bodySmall.copyWith(
-                    color: Color(0xFF92400E),
+                    color: const Color(0xFF92400E),
                     fontSize: 12.5,
                     height: 1.4,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],

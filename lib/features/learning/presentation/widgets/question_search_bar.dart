@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/motion_widgets.dart';
 import '../../../../l10n/l10n_extension.dart';
 
 /// Search input bar allowing students to look up a question by question number.
-/// Mobile-optimized layout: label above, full-width input with Call action beside it.
+/// Supports both standard light cards and dark-glass Learning Studio hero surfaces.
 class QuestionSearchBar extends StatefulWidget {
   const QuestionSearchBar({
     super.key,
     required this.onSearch,
     this.isLoading = false,
+    this.darkSurface = false,
   });
 
   final Future<void> Function(int questionNumber) onSearch;
   final bool isLoading;
+  final bool darkSurface;
 
   @override
   State<QuestionSearchBar> createState() => _QuestionSearchBarState();
@@ -60,9 +63,14 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final dark = widget.darkSurface;
     final String? errorMessage = _emptyError
         ? l10n.learningEnterQuestionNumberError
         : (_invalidNumberError ? l10n.learningValidNumberError : null);
+
+    final borderColor = dark
+        ? Colors.white.withValues(alpha: 0.18)
+        : AppColors.border;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,8 +80,8 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
           l10n.learningQuestionNumberLabel,
           style: AppTextStyles.caption.copyWith(
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
-            fontSize: 12,
+            color: dark ? const Color(0xFFBFDBFE) : AppColors.textSecondary,
+            fontSize: 11.5,
           ),
         ),
         const SizedBox(height: 5),
@@ -90,16 +98,26 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => _submit(),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: dark ? Colors.white : AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                  ),
+                  cursorColor: dark ? const Color(0xFF38BDF8) : AppColors.primary,
                   decoration: InputDecoration(
                     hintText: l10n.learningSearchHint,
                     hintStyle: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textMuted,
+                      color: dark
+                          ? Colors.white.withValues(alpha: 0.55)
+                          : AppColors.textMuted,
                       fontSize: 13,
                     ),
-                    prefixIcon: const Icon(
+                    prefixIcon: Icon(
                       Icons.search_rounded,
                       size: 18,
-                      color: AppColors.textMuted,
+                      color: dark
+                          ? const Color(0xFF7DD3FC)
+                          : AppColors.textMuted,
                     ),
                     prefixIconConstraints: const BoxConstraints(
                       minWidth: 36,
@@ -110,19 +128,21 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
                       vertical: 8,
                     ),
                     filled: true,
-                    fillColor: AppColors.background,
+                    fillColor: dark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : AppColors.background,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: BorderSide(color: borderColor),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: BorderSide(color: borderColor),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: BorderSide(
+                        color: dark ? const Color(0xFF38BDF8) : AppColors.primary,
                         width: 1.5,
                       ),
                     ),
@@ -131,42 +151,66 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
               ),
             ),
             const SizedBox(width: 8),
-            SizedBox(
-              height: 40,
-              child: ElevatedButton(
-                onPressed: widget.isLoading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+            TactileScaleTap(
+              onTap: widget.isLoading ? null : _submit,
+              pressedScale: 0.96,
+              enableHaptics: true,
+              child: Container(
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: dark
+                      ? const LinearGradient(
+                          colors: [Color(0xFF38BDF8), Color(0xFF2563EB)],
+                        )
+                      : AppColors.primaryActionGradient,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (dark
+                              ? const Color(0xFF38BDF8)
+                              : AppColors.primary)
+                          .withValues(alpha: 0.30),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: widget.isLoading
-                    ? const SizedBox(
-                        height: 16,
-                        width: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.arrow_forward_rounded, size: 15),
-                          const SizedBox(width: 4),
-                          Text(
-                            l10n.learningCallButton,
-                            style: AppTextStyles.button.copyWith(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
+                child: ElevatedButton(
+                  onPressed: widget.isLoading ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  child: widget.isLoading
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
                           ),
-                        ],
-                      ),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.arrow_forward_rounded, size: 15),
+                            const SizedBox(width: 4),
+                            Text(
+                              l10n.learningCallButton,
+                              style: AppTextStyles.button.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ],
@@ -177,9 +221,9 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.error_outline_rounded,
-                color: AppColors.error,
+                color: dark ? const Color(0xFFFCA5A5) : AppColors.error,
                 size: 14,
               ),
               const SizedBox(width: 4),
@@ -187,7 +231,7 @@ class _QuestionSearchBarState extends State<QuestionSearchBar> {
                 child: Text(
                   errorMessage,
                   style: AppTextStyles.caption.copyWith(
-                    color: AppColors.error,
+                    color: dark ? const Color(0xFFFEE2E2) : AppColors.error,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../constants/app_constants.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import 'motion_widgets.dart';
 
 enum AppButtonVariant { primary, secondary, outline, danger }
 
@@ -105,10 +106,15 @@ class AppButton extends StatelessWidget {
 
     return SizedBox(
       width: isFullWidth ? double.infinity : null,
-      child: ElevatedButton(
-        style: buttonStyle,
-        onPressed: isEnabled ? onPressed : null,
-        child: content,
+      child: TactileScaleTap(
+        onTap: isEnabled ? onPressed : null,
+        pressedScale: 0.98,
+        enableHaptics: true,
+        child: ElevatedButton(
+          style: buttonStyle,
+          onPressed: isEnabled ? onPressed : null,
+          child: content,
+        ),
       ),
     );
   }

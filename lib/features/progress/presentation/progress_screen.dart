@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/motion_widgets.dart';
 import '../../../l10n/l10n_extension.dart';
 import '../../authentication/data/firebase_auth_repository.dart';
 import '../../authentication/presentation/auth_providers.dart';
@@ -112,37 +113,199 @@ class ProgressScreen extends ConsumerWidget {
               ),
             ),
             data: (summary) {
+              final reviewedRatio = summary.totalAvailableQuestions > 0
+                  ? (summary.reviewedCount / summary.totalAvailableQuestions)
+                        .clamp(0.0, 1.0)
+                  : 0.0;
+              final masteryPct = (reviewedRatio * 100.0).round();
+
               return SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppConstants.spacingBase),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Live / Offline-Cached Status Badge
-                    _buildConnectionBadge(context, summary.isOfflineOrCached),
-                    const SizedBox(height: AppConstants.spacingBase),
-
-                    // Title & Description
-                    Text(l10n.progressTitle, style: AppTextStyles.h1),
-                    const SizedBox(height: AppConstants.spacingXs),
-                    Text(
-                      l10n.progressLiveSubtitle,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.textSecondary,
+                    // Hero Readiness & Analytics Header Card
+                    StaggeredEntrance(
+                      index: 0,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            gradient: AppColors.heroDarkGradient,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryDark.withValues(
+                                  alpha: 0.22,
+                                ),
+                                blurRadius: 18,
+                                offset: const Offset(0, 7),
+                              ),
+                            ],
+                          ),
+                          child: Stack(
+                            children: [
+                              Positioned(
+                                right: -30,
+                                top: -30,
+                                child: Container(
+                                  width: 120,
+                                  height: 120,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xFF34D399).withValues(
+                                      alpha: 0.14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(
+                                  AppConstants.spacingBase,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        _buildConnectionBadge(
+                                          context,
+                                          summary.isOfflineOrCached,
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 4.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF59E0B)
+                                                .withValues(alpha: 0.18),
+                                            borderRadius: BorderRadius.circular(
+                                              AppConstants.radiusPill,
+                                            ),
+                                            border: Border.all(
+                                              color: const Color(0xFFFBBF24)
+                                                  .withValues(alpha: 0.45),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(
+                                                Icons
+                                                    .local_fire_department_rounded,
+                                                size: 13,
+                                                color: Color(0xFFFBBF24),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                '${l10n.progressStreakLabel}: ${l10n.progressStreakDays(summary.learningStreakDays)}',
+                                                style: AppTextStyles.caption
+                                                    .copyWith(
+                                                      color: const Color(
+                                                        0xFFFEF3C7,
+                                                      ),
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: 10.5,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 14),
+                                    LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        final showRing =
+                                            constraints.maxWidth >= 260;
+                                        return Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.center,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    l10n.progressTitle,
+                                                    style: AppTextStyles.h1
+                                                        .copyWith(
+                                                          color: Colors.white,
+                                                          fontSize: 21,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                        ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    l10n.progressLiveSubtitle,
+                                                    style: AppTextStyles
+                                                        .bodySmall
+                                                        .copyWith(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.82,
+                                                              ),
+                                                          height: 1.38,
+                                                          fontSize: 12.5,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            if (showRing) ...[
+                                              const SizedBox(width: 12),
+                                              AnimatedReadinessRing(
+                                                progress: reviewedRatio,
+                                                centerLabel: '$masteryPct%',
+                                                centerSubLabel:
+                                                    l10n.progressMetricReviewed,
+                                                size: 72,
+                                                strokeWidth: 7,
+                                              ),
+                                            ],
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppConstants.spacingBase),
 
                     // Core Metrics Card (Attempted / Reviewed / In-Progress / Viewed)
-                    _buildLiveOverviewCard(context, summary),
+                    StaggeredEntrance(
+                      index: 1,
+                      child: _buildLiveOverviewCard(context, summary),
+                    ),
                     const SizedBox(height: AppConstants.spacingBase),
 
                     // Verified Accuracy & Study Streak Card
-                    _buildAccuracyAndStreakCard(context, summary),
+                    StaggeredEntrance(
+                      index: 2,
+                      child: _buildAccuracyAndStreakCard(context, summary),
+                    ),
                     const SizedBox(height: AppConstants.spacingBase),
 
                     // Category Breakdown (Real GW / B totals + Bookmarks)
-                    _buildCategoryBreakdownCard(context, summary),
+                    StaggeredEntrance(
+                      index: 3,
+                      child: _buildCategoryBreakdownCard(context, summary),
+                    ),
                     const SizedBox(height: AppConstants.spacingBase),
 
                     // Topic-wise Progress & Completed Topics
@@ -175,21 +338,23 @@ class ProgressScreen extends ConsumerWidget {
   Widget _buildConnectionBadge(BuildContext context, bool isOfflineOrCached) {
     final l10n = context.l10n;
     final bg = isOfflineOrCached
-        ? AppColors.warningSubtle
-        : AppColors.box3Background;
+        ? const Color(0xFFF59E0B).withValues(alpha: 0.2)
+        : const Color(0xFF10B981).withValues(alpha: 0.18);
     final borderColor = isOfflineOrCached
-        ? AppColors.warningBorder
-        : AppColors.success.withValues(alpha: 0.5);
-    final fgColor = isOfflineOrCached ? const Color(0xFFB45309) : AppColors.success;
+        ? const Color(0xFFFBBF24).withValues(alpha: 0.45)
+        : const Color(0xFF34D399).withValues(alpha: 0.45);
+    final fgColor = isOfflineOrCached
+        ? const Color(0xFFFDE68A)
+        : const Color(0xFF6EE7B7);
 
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingSm,
-        vertical: 5,
+        horizontal: 10,
+        vertical: 4.5,
       ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+        borderRadius: BorderRadius.circular(AppConstants.radiusPill),
         border: Border.all(color: borderColor),
       ),
       child: Row(
@@ -199,17 +364,17 @@ class ProgressScreen extends ConsumerWidget {
             isOfflineOrCached
                 ? Icons.cloud_off_rounded
                 : Icons.cloud_done_rounded,
-            size: 14,
+            size: 13,
             color: fgColor,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           Flexible(
             child: Text(
               isOfflineOrCached
                   ? l10n.progressOfflineCachedBadge
                   : l10n.progressLiveBadge,
               style: AppTextStyles.caption.copyWith(
-                color: fgColor,
+                color: Colors.white,
                 fontWeight: FontWeight.w700,
                 fontSize: 10.5,
               ),
@@ -339,8 +504,8 @@ class ProgressScreen extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 4),
-          Text(
-            '$count',
+          AnimatedCounterText(
+            value: count,
             style: AppTextStyles.h1.copyWith(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -539,16 +704,10 @@ class ProgressScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: summary.gwCompletionPercentage,
-              minHeight: 8,
-              backgroundColor: AppColors.surfaceVariant,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                AppColors.primary,
-              ),
-            ),
+          AnimatedLinearBar(
+            value: summary.gwCompletionPercentage,
+            height: 8,
+            gradient: AppColors.primaryActionGradient,
           ),
           const SizedBox(height: AppConstants.spacingMd),
 
@@ -577,16 +736,10 @@ class ProgressScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: summary.bCompletionPercentage,
-              minHeight: 8,
-              backgroundColor: AppColors.surfaceVariant,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                AppColors.success,
-              ),
-            ),
+          AnimatedLinearBar(
+            value: summary.bCompletionPercentage,
+            height: 8,
+            gradient: AppColors.emeraldGradient,
           ),
 
           const Divider(height: 24),
@@ -1410,18 +1563,12 @@ class _LiveTopicsBreakdownSectionState
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: topic.completionRatio,
-                      minHeight: 6,
-                      backgroundColor: AppColors.surfaceVariant,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        topic.isCompleted
-                            ? AppColors.success
-                            : AppColors.primary,
-                      ),
-                    ),
+                  AnimatedLinearBar(
+                    value: topic.completionRatio,
+                    height: 6.5,
+                    gradient: topic.isCompleted
+                        ? AppColors.emeraldGradient
+                        : AppColors.primaryActionGradient,
                   ),
                 ],
               ),

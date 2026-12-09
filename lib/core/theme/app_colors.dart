@@ -9,16 +9,43 @@ abstract class AppColors {
   static const Color primaryNavy = Color(0xFF0F172A); // Sleek Automotive Slate Navy
   static const Color primaryLight = Color(0xFF3B82F6); // Lighter accent blue
   static const Color primarySubtle = Color(0xFFEFF6FF); // Soft blue tint for active pills
-  static const Color primaryGradientStart = Color(0xFF1E3A8A); // Hero banner start
-  static const Color primaryGradientEnd = Color(0xFF2563EB); // Hero banner end
+  static const Color primaryGradientStart = Color(0xFF0F172A); // Deep cockpit hero start
+  static const Color primaryGradientMid = Color(0xFF1E3A8A); // Mid indigo glow
+  static const Color primaryGradientEnd = Color(0xFF2563EB); // Electric blue hero end
+
+  // Rich Study & Gamification Gradients
+  static const LinearGradient heroDarkGradient = LinearGradient(
+    colors: [Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF2563EB)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient primaryActionGradient = LinearGradient(
+    colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient emeraldGradient = LinearGradient(
+    colors: [Color(0xFF059669), Color(0xFF10B981)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient streakAmberGradient = LinearGradient(
+    colors: [Color(0xFFF59E0B), Color(0xFFEA580C)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
 
   // Accent Colors
   static const Color accentTeal = Color(0xFF0D9488);
   static const Color accentCyan = Color(0xFF0284C7);
   static const Color accentPurple = Color(0xFF7C3AED);
+  static const Color accentIndigo = Color(0xFF4F46E5);
 
   // Background and surface colors
-  static const Color background = Color(0xFFF8FAFC); // Very light slate gray
+  static const Color background = Color(0xFFF4F7FC); // Crisp cool studio backdrop
   static const Color surface = Color(0xFFFFFFFF); // Pure white card surface
   static const Color surfaceVariant = Color(0xFFF1F5F9); // Light cool gray fill
   static const Color surfaceSubtle = Color(0xFFF8FAFC);

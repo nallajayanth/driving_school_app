@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../constants/app_constants.dart';
 import '../theme/app_colors.dart';
+import 'motion_widgets.dart';
 
 /// Reusable modern card component for Powerdrive screens.
-/// Features a crisp white background, subtle refined border, rounded corners, and smooth click ripple.
+/// Features a crisp white background, subtle refined border, rounded corners, and smooth tactile press feedback.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -30,15 +31,21 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget cardContent = ClipRRect(
+    final Widget cardContent = ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: Material(
         color: Colors.transparent,
-        child: Padding(padding: padding, child: child),
+        child: onTap != null
+            ? InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(borderRadius),
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
       ),
     );
 
-    Widget card = Container(
+    final Widget card = Container(
       margin: margin,
       decoration: BoxDecoration(
         color: gradient == null ? backgroundColor : null,
@@ -50,9 +57,9 @@ class AppCard extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color.fromRGBO(15, 23, 42, 0.04),
-            blurRadius: elevation > 0 ? 12 : 6,
-            offset: Offset(0, elevation > 0 ? 4 : 2),
+            color: const Color.fromRGBO(15, 23, 42, 0.045),
+            blurRadius: elevation > 0 ? 16 : 8,
+            offset: Offset(0, elevation > 0 ? 5 : 2),
           ),
         ],
       ),
@@ -60,14 +67,7 @@ class AppCard extends StatelessWidget {
     );
 
     if (onTap != null) {
-      return Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(borderRadius),
-          child: card,
-        ),
-      );
+      return TactileScaleTap(onTap: onTap, child: card);
     }
 
     return card;
