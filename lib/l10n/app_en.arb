@@ -617,6 +617,8 @@
   "settingsDiagCurriculumLabel": "Driving Syllabus",
   "settingsDiagCurriculumValue": "Austria BMK (Classes GW & B)",
   "settingsSectionInfoLegal": "Information & Legal",
+  "settingsPrivacyAdChoices": "Privacy & Ad Choices",
+  "settingsPrivacyAdChoicesSubtitle": "Manage EU GDPR ad consent preferences",
   "settingsTermsShort": "Terms of Service",
 
   "languageScreenTitle": "Language / Sprache",
@@ -671,7 +673,7 @@
   "legalPrivacySec1Title": "1. Controller and Scope",
   "legalPrivacySec1Body": "This Privacy Policy applies to the mobile application \"Powerdrive Learning\", operated by Arshina IoT Solutions.\n\nWe process personal data strictly in accordance with statutory regulations (GDPR, DSG, TKG).",
   "legalPrivacySec2Title": "2. Collected Data & Purposes",
-  "legalPrivacySec2Body": "• Account & Sign-In:\nYour email address and sign-in credentials are used solely for secure account authentication.\n\n• Learning Progress & Exam Results:\nYour practiced questions, bookmarks, and preliminary exam results are saved to track your study progress across sessions.\n\n• No Ad Trackers:\nPowerdrive Learning contains zero third-party advertising trackers and never sells your data.",
+  "legalPrivacySec2Body": "• Account & Sign-In:\nYour email address and sign-in credentials are used solely for secure account authentication.\n\n• Learning Progress & Exam Results:\nYour practiced questions, bookmarks, and preliminary exam results are saved to track your study progress across sessions.\n\n• Advertising (Google AdMob):\nFree accounts display Google AdMob banner and interstitial ads. In EEA regions, ad personalization requires your explicit GDPR consent, which you can update anytime in App Settings.",
   "legalPrivacySec3Title": "3. Infrastructure & Security",
   "legalPrivacySec3Body": "All communication between the app and our servers is encrypted using modern TLS/HTTPS security standards.",
   "legalPrivacySec4Title": "4. Your Rights (GDPR)",

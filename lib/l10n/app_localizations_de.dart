@@ -1287,6 +1287,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsSectionInfoLegal => 'Informationen & Rechtliches';
 
   @override
+  String get settingsPrivacyAdChoices => 'Datenschutz- & Werbeeinstellungen';
+
+  @override
+  String get settingsPrivacyAdChoicesSubtitle =>
+      'DSGVO-Einwilligung für Werbung verwalten';
+
+  @override
   String get settingsTermsShort => 'Nutzungsbedingungen';
 
   @override
@@ -1436,7 +1443,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get legalPrivacySec2Body =>
-      '• Benutzerkonto & Anmeldung:\nIhre E-Mail-Adresse und Anmeldedaten werden ausschließlich für eine sichere Anmeldung verwendet.\n\n• Lernfortschritt & Prüfungsergebnisse:\nIhre gelösten Übungsfragen, Merklisten und Vorprüfungsergebnisse werden gespeichert, um Ihren Lernfortschritt sitzungsübergreifend festzuhalten.\n\n• Keine Werbetracker:\nPowerdrive Learning enthält keine Drittanbieter-Werbenetzwerke und verkauft Ihre Daten zu keinem Zeitpunkt.';
+      '• Benutzerkonto & Anmeldung:\nIhre E-Mail-Adresse und Anmeldedaten werden ausschließlich für eine sichere Anmeldung verwendet.\n\n• Lernfortschritt & Prüfungsergebnisse:\nIhre gelösten Übungsfragen, Merklisten und Vorprüfungsergebnisse werden gespeichert, um Ihren Lernfortschritt sitzungsübergreifend festzuhalten.\n\n• Werbung (Google AdMob):\nKostenlose Konten zeigen Banner- und Interstitial-Anzeigen über Google AdMob. Im EWR ist für personalisierte Werbung Ihre ausdrückliche DSGVO-Einwilligung erforderlich, die Sie jederzeit in den App-Einstellungen anpassen können.';
 
   @override
   String get legalPrivacySec3Title => '3. Datensicherheit';

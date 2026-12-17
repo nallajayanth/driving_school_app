@@ -1272,6 +1272,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionInfoLegal => 'Information & Legal';
 
   @override
+  String get settingsPrivacyAdChoices => 'Privacy & Ad Choices';
+
+  @override
+  String get settingsPrivacyAdChoicesSubtitle =>
+      'Manage EU GDPR ad consent preferences';
+
+  @override
   String get settingsTermsShort => 'Terms of Service';
 
   @override
@@ -1419,7 +1426,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get legalPrivacySec2Body =>
-      '• Account & Sign-In:\nYour email address and sign-in credentials are used solely for secure account authentication.\n\n• Learning Progress & Exam Results:\nYour practiced questions, bookmarks, and preliminary exam results are saved to track your study progress across sessions.\n\n• No Ad Trackers:\nPowerdrive Learning contains zero third-party advertising trackers and never sells your data.';
+      '• Account & Sign-In:\nYour email address and sign-in credentials are used solely for secure account authentication.\n\n• Learning Progress & Exam Results:\nYour practiced questions, bookmarks, and preliminary exam results are saved to track your study progress across sessions.\n\n• Advertising (Google AdMob):\nFree accounts display Google AdMob banner and interstitial ads. In EEA regions, ad personalization requires your explicit GDPR consent, which you can update anytime in App Settings.';
 
   @override
   String get legalPrivacySec3Title => '3. Infrastructure & Security';

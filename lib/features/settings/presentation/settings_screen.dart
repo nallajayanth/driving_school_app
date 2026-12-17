@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/ads/ads_providers.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -18,6 +19,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final currentLanguage = ref.watch(languagePreferenceProvider);
+    final adService = ref.watch(adServiceProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -182,6 +184,36 @@ class SettingsScreen extends ConsumerWidget {
                       color: AppColors.textSecondary,
                     ),
                     onTap: () => context.push('/legal/terms'),
+                  ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: adService.privacyOptionsRequired,
+                    builder: (context, required, _) {
+                      if (!required) return const SizedBox.shrink();
+                      return Column(
+                        children: [
+                          const Divider(height: 1, indent: 56),
+                          ListTile(
+                            leading: const Icon(
+                              Icons.tune_rounded,
+                              color: AppColors.primary,
+                            ),
+                            title: Text(l10n.settingsPrivacyAdChoices),
+                            subtitle: Text(
+                              l10n.settingsPrivacyAdChoicesSubtitle,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: AppColors.textSecondary,
+                            ),
+                            onTap: () => adService.showPrivacyOptionsForm(),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

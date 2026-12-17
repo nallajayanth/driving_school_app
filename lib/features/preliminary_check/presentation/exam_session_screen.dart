@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/ads/ads_providers.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -147,7 +148,11 @@ class _ExamSessionScreenState extends ConsumerState<ExamSessionScreen> {
 
     ref.listen<ExamSessionState>(examSessionProvider, (prev, next) {
       if (prev?.completedAttempt == null && next.completedAttempt != null) {
-        _navigateToResults(next.completedAttempt!);
+        final attempt = next.completedAttempt!;
+        ref.read(adServiceProvider).maybeShowInterstitial(
+          adsEnabled: ref.read(adsEnabledProvider),
+          onComplete: () => _navigateToResults(attempt),
+        );
         return;
       }
       if (next.timedOut &&

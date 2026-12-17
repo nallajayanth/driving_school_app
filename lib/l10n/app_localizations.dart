@@ -2273,6 +2273,18 @@ abstract class AppLocalizations {
   /// **'Information & Legal'**
   String get settingsSectionInfoLegal;
 
+  /// No description provided for @settingsPrivacyAdChoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & Ad Choices'**
+  String get settingsPrivacyAdChoices;
+
+  /// No description provided for @settingsPrivacyAdChoicesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage EU GDPR ad consent preferences'**
+  String get settingsPrivacyAdChoicesSubtitle;
+
   /// No description provided for @settingsTermsShort.
   ///
   /// In en, this message translates to:
@@ -2546,7 +2558,7 @@ abstract class AppLocalizations {
   /// No description provided for @legalPrivacySec2Body.
   ///
   /// In en, this message translates to:
-  /// **'• Account & Sign-In:\nYour email address and sign-in credentials are used solely for secure account authentication.\n\n• Learning Progress & Exam Results:\nYour practiced questions, bookmarks, and preliminary exam results are saved to track your study progress across sessions.\n\n• No Ad Trackers:\nPowerdrive Learning contains zero third-party advertising trackers and never sells your data.'**
+  /// **'• Account & Sign-In:\nYour email address and sign-in credentials are used solely for secure account authentication.\n\n• Learning Progress & Exam Results:\nYour practiced questions, bookmarks, and preliminary exam results are saved to track your study progress across sessions.\n\n• Advertising (Google AdMob):\nFree accounts display Google AdMob banner and interstitial ads. In EEA regions, ad personalization requires your explicit GDPR consent, which you can update anytime in App Settings.'**
   String get legalPrivacySec2Body;
 
   /// No description provided for @legalPrivacySec3Title.

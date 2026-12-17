@@ -386,6 +386,8 @@
   "settingsDiagCurriculumLabel": "Führerschein-Lehrplan",
   "settingsDiagCurriculumValue": "Österreich BMK (Klassen GW & B)",
   "settingsSectionInfoLegal": "Informationen & Rechtliches",
+  "settingsPrivacyAdChoices": "Datenschutz- & Werbeeinstellungen",
+  "settingsPrivacyAdChoicesSubtitle": "DSGVO-Einwilligung für Werbung verwalten",
   "settingsTermsShort": "Nutzungsbedingungen",
 
   "languageScreenTitle": "Sprache / Language",
@@ -435,7 +437,7 @@
   "legalPrivacySec1Title": "1. Verantwortlicher und Geltungsbereich",
   "legalPrivacySec1Body": "Diese Datenschutzerklärung gilt für die mobile App \"Powerdrive Learning\", betrieben von Arshina IoT Solutions.\n\nWir nehmen den Schutz Ihrer persönlichen Daten sehr ernst und verarbeiten Daten ausschließlich auf Grundlage der gesetzlichen Bestimmungen (DSGVO, DSG, TKG).",
   "legalPrivacySec2Title": "2. Erhobene Daten und Verarbeitungszwecke",
-  "legalPrivacySec2Body": "• Benutzerkonto & Anmeldung:\nIhre E-Mail-Adresse und Anmeldedaten werden ausschließlich für eine sichere Anmeldung verwendet.\n\n• Lernfortschritt & Prüfungsergebnisse:\nIhre gelösten Übungsfragen, Merklisten und Vorprüfungsergebnisse werden gespeichert, um Ihren Lernfortschritt sitzungsübergreifend festzuhalten.\n\n• Keine Werbetracker:\nPowerdrive Learning enthält keine Drittanbieter-Werbenetzwerke und verkauft Ihre Daten zu keinem Zeitpunkt.",
+  "legalPrivacySec2Body": "• Benutzerkonto & Anmeldung:\nIhre E-Mail-Adresse und Anmeldedaten werden ausschließlich für eine sichere Anmeldung verwendet.\n\n• Lernfortschritt & Prüfungsergebnisse:\nIhre gelösten Übungsfragen, Merklisten und Vorprüfungsergebnisse werden gespeichert, um Ihren Lernfortschritt sitzungsübergreifend festzuhalten.\n\n• Werbung (Google AdMob):\nKostenlose Konten zeigen Banner- und Interstitial-Anzeigen über Google AdMob. Im EWR ist für personalisierte Werbung Ihre ausdrückliche DSGVO-Einwilligung erforderlich, die Sie jederzeit in den App-Einstellungen anpassen können.",
   "legalPrivacySec3Title": "3. Datensicherheit",
   "legalPrivacySec3Body": "Die gesamte Kommunikation zwischen der App und unseren Servern erfolgt verschlüsselt nach modernen TLS/HTTPS-Sicherheitsstandards.",
   "legalPrivacySec4Title": "4. Ihre Rechte (DSGVO)",
